@@ -36,7 +36,7 @@ SKIPPED_FILE = os.path.join(ROOT, "SKIPPED.md")
 README_FILE = os.path.join(ROOT, "README.md")
 
 CST = timezone(timedelta(hours=8))
-REPO_URL = "https://github.com/ilee593/yangmao-mirror"
+REPO_URL = "https://github.com/ilee593/yangmao-mirror/tree/mirror"
 
 # High-confidence secret patterns only. Keep this list narrow: a false positive
 # silently drops a file from the mirror, so we do not flag generic words like
@@ -281,6 +281,8 @@ def write_readme(now, results, totals, deleted_today):
         "",
         "自动镜像我的 GitHub 星标列表 [`yangmao`](https://github.com/stars/ilee593/lists/yangmao/) 里的仓库，"
         "每 4 小时同步一次。",
+        "",
+        "> 内容放在 `mirror` 分支，默认分支只保留一句说明。",
         "",
         "- 上游正常的文件 → `repos/<owner>__<repo>/`",
         "- 上游删除的文件 → `_deleted/<日期>/<owner>__<repo>/`（保留原内容，不丢）",

@@ -18,9 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Checkout
+      - name: Checkout mirror branch
         uses: actions/checkout@v4
         with:
+          ref: mirror
           fetch-depth: 0
 
       - name: Setup Python
@@ -36,7 +37,7 @@ jobs:
           GH_STAR_LIST_TOKEN: ${{ secrets.SYNC_PAT }}
         run: python scripts/sync.py
 
-      - name: Commit and push
+      - name: Commit and push to mirror
         run: |
           set -e
           git config user.name "yangmao-mirror-bot"
@@ -44,7 +45,7 @@ jobs:
           git add -A
           if ! git diff --cached --quiet; then
             git commit -m "sync $(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M') CST"
-            if ! git push; then
+            if ! git push origin HEAD:mirror; then
               touch /tmp/yangmao_push_failed
               exit 1
             fi
@@ -55,7 +56,7 @@ jobs:
             NOW=$(date +%s)
             if [ $((NOW - LAST)) -gt 518400 ]; then
               git commit --allow-empty -m "chore: keepalive $(date -u +%F)"
-              if ! git push; then
+              if ! git push origin HEAD:mirror; then
                 touch /tmp/yangmao_push_failed
                 exit 1
               fi
