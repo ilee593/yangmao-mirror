@@ -18,14 +18,29 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUMMARY = os.path.join(ROOT, "_state", "summary.json")
 PUSH_FAILED = "/tmp/yangmao_push_failed"
 
-STATUS = {"ok": "✅", "gone": "⚠️ 上游消失", "error": "❌ 失败"}
+STATUS_ICON = {"ok": "✅", "gone": "⚠️", "error": "❌"}
+STATUS_TEXT = {"ok": "正常", "gone": "上游消失", "error": "失败"}
+
+RULE = "━━━━━━━━━━━━━━"
 
 
 def esc(value):
     return str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def short_time(value):
+    """2026-12-13 06:20 -> 12-13 06:20"""
+    if not value:
+        return "—"
+    return value[5:] if len(value) >= 16 else value
+
+
 def send(token, chat, text):
+    if os.environ.get("DRY_RUN"):
+        print("----- preview -----")
+        print(text)
+        print("----- end (%d chars) -----" % len(text))
+        return
     payload = urllib.parse.urlencode(
         {
             "chat_id": chat,
@@ -50,6 +65,23 @@ def send(token, chat, text):
         print("telegram: error: %s" % exc)
 
 
+def repo_block(item, show_change):
+    """One repo card: name, file count, upstream commit time, and change counters."""
+    repo = item.get("repo", "?")
+    icon = STATUS_ICON.get(item.get("status"), "•")
+    head = '%s <a href="https://github.com/%s">%s</a>' % (icon, esc(repo), esc(repo))
+
+    bits = ["%d 个文件" % item.get("files", 0)]
+    upstream = short_time(item.get("upstream_at"))
+    if upstream != "—":
+        bits.append("上游 %s" % upstream)
+    if item.get("status") in ("gone", "error"):
+        bits.append(STATUS_TEXT[item["status"]])
+    if show_change:
+        bits.append("+%d ~%d -%d" % (item.get("added", 0), item.get("updated", 0), item.get("deleted", 0)))
+    return "%s\n<blockquote>%s</blockquote>" % (head, esc(" · ".join(bits)))
+
+
 def main():
     token = (os.environ.get("TG_BOT_TOKEN") or "").strip()
     chat = (os.environ.get("TG_CHAT_ID") or "").strip()
@@ -61,7 +93,8 @@ def main():
         send(
             token,
             chat,
-            "❌ <b>yangmao-mirror 同步异常</b>\n同步脚本没有产出 summary.json，请查看 Actions 日志。",
+            "❌ <b>yangmao-mirror 同步异常</b>\n\n"
+            "<blockquote>同步脚本没有产出 summary.json，请查看 Actions 日志。</blockquote>",
         )
         return
 
@@ -78,71 +111,66 @@ def main():
         return
 
     if push_failed:
-        title = "❌ <b>yangmao-mirror 推送失败</b>"
+        title = "❌ <b>推送失败</b>"
     elif failures:
-        title = "⚠️ <b>yangmao-mirror 部分失败</b>"
+        title = "⚠️ <b>部分仓库同步失败</b>"
     elif changed:
-        title = "✅ <b>yangmao-mirror 有更新</b>"
+        title = "🔄 <b>镜像有更新</b>"
     else:
-        title = "📊 <b>yangmao-mirror 日报</b>"
+        title = "📊 <b>每日状态报告</b>"
+
+    repos = summary.get("repos", [])
+    total_files = sum(item.get("files", 0) for item in repos)
+    totals = "新增 %d · 更新 %d · 删除 %d" % (
+        summary.get("total_added", 0),
+        summary.get("total_updated", 0),
+        summary.get("total_deleted", 0),
+    )
 
     lines = [
-        title,
-        "时间：%s (UTC+8)" % esc(summary.get("time", "?")),
-        "新增 %d / 更新 %d / 删除 %d"
-        % (
-            summary.get("total_added", 0),
-            summary.get("total_updated", 0),
-            summary.get("total_deleted", 0),
-        ),
+        "%s · yangmao-mirror" % title,
+        "",
+        "🕗 <code>%s</code>（UTC+8）" % esc(summary.get("time", "?")),
+        "📦 <code>%d</code> 个仓库 · <code>%d</code> 个文件" % (len(repos), total_files),
+        "📈 %s" % esc(totals),
     ]
 
     interesting = [
         item
-        for item in summary.get("repos", [])
+        for item in repos
         if item.get("status") != "ok"
         or item.get("added")
         or item.get("updated")
         or item.get("deleted")
     ]
-    if interesting:
-        lines.append("")
-        lines.append("<b>变化明细</b>")
-        for item in interesting:
-            badge = STATUS.get(item.get("status"), item.get("status"))
-            lines.append(
-                "• %s %s <code>+%d ~%d -%d</code>"
-                % (
-                    esc(item.get("repo", "?")),
-                    badge,
-                    item.get("added", 0),
-                    item.get("updated", 0),
-                    item.get("deleted", 0),
-                )
-            )
 
-    if daily and not changed and not failures:
-        lines.append("")
-        lines.append("<b>全部仓库</b>")
-        for item in summary.get("repos", []):
-            lines.append(
-                "• %s %s files=%d"
-                % (esc(item.get("repo", "?")), STATUS.get(item.get("status"), "?"), item.get("files", 0))
-            )
+    if interesting:
+        lines += ["", RULE, "", "<b>📝 本次变化</b>", ""]
+        for item in interesting:
+            lines.append(repo_block(item, show_change=True))
+
+    if daily or not interesting:
+        changed_names = {item.get("repo") for item in interesting}
+        rest = [item for item in repos if item.get("repo") not in changed_names]
+        if rest:
+            heading = "<b>📚 其他仓库</b>" if interesting else "<b>📚 仓库状态</b>"
+            lines += ["", RULE, "", heading, ""]
+            for item in rest:
+                lines.append(repo_block(item, show_change=False))
 
     if failures:
-        lines.append("")
-        lines.append("<b>失败</b>")
+        lines += ["", RULE, "", "<b>❌ 失败详情</b>", ""]
         for item in failures:
-            lines.append("• %s：%s" % (esc(item.get("repo", "?")), esc(item.get("error", "")[:160])))
+            lines.append(
+                "• <b>%s</b>\n<blockquote>%s</blockquote>"
+                % (esc(item.get("repo", "?")), esc(item.get("error", "")[:200]))
+            )
 
     skipped = summary.get("skipped") or []
     if skipped:
-        lines.append("")
-        lines.append("⚠️ %d 个文件含凭据特征（已照原样镜像），见 SKIPPED.md" % len(skipped))
+        lines += ["", "⚠️ <code>%d</code> 个文件含凭据特征（已照原样镜像），见 SKIPPED.md" % len(skipped)]
 
-    lines.append("")
-    lines.append('<a href="%s">查看仓库</a>' % esc(summary.get("repo_url", "")))
+    lines += ["", '🔗 <a href="%s">打开仓库</a>' % esc(summary.get("repo_url", ""))]
 
     send(token, chat, "\n".join(lines))
 

@@ -26,7 +26,9 @@
         "Web/基元律动.py": "f48177693855be2973fd36932d510e3aa40e117116580cddb0f3554bfc1d4d6a",
         "Web/臻讯云纯算版.js": "52b3d50d4451caf977ca045b7e38fa11c4ba7fda5507c63ca49bf7872cf490aa",
         "Web/雨云点选v1版.js": "02ba10a161d53bae56de7e1fae87581fc7d180dffe3c461efb8f61f0a82d0450"
-      }
+      },
+      "upstream_at": "2026-11-30 09:12",
+      "upstream_sha": "be79b01"
     },
     "WillpowerJin/ql-scripts": {
       "branch": "main",
@@ -146,7 +148,9 @@
         "zhixuanbao/config.example.yaml": "6e78529103e42f17b1e4e57d9de6e4fb7c0a776af7c122a50f93d9e97edb171d",
         "zhixuanbao/daily.py": "d998acfbb3d18527d5ca5a484c468f739eede28f8f17cbce6d89ca4b606b823d",
         "zhixuanbao/requirements.txt": "ed73ba11243a0099034f10ac500db984959bb8f37086532f864d75a3620916c8"
-      }
+      },
+      "upstream_at": "2026-12-12 10:05",
+      "upstream_sha": "7572ece"
     },
     "aliezencore/qingLongScripts": {
       "branch": "main",
@@ -176,7 +180,9 @@
         "wps-daily-tasks/README.md": "c900ed9846b761da790800e32b71974cd31b61ce13efab5db838b3ece2e32f58",
         "wps-daily-tasks/WPS.py": "d3da59e828d40d762b1d7ac5850604a5f9f094cb5277004827de2e53e03e91a7",
         "wps-daily-tasks/requirements.txt": "8b6c5e08bdc2efac854ad2b47490155aba74bc19c2946289f20da479e028a71c"
-      }
+      },
+      "upstream_at": "2026-12-07 16:20",
+      "upstream_sha": "c7ec43d"
     },
     "lcmovie/YYB-GO-Script-i": {
       "branch": "main",
@@ -229,7 +235,9 @@
         "wx-script/zhb.py": "7a48d20cb82aaadec85bdb89a980010ebc3bca51bfd089d59cd4abc40edf2722",
         "wx-script/zippo.js": "17aa870267075dcda8a0066b8acb35e2264b81aeafd038168a61f29df6aae634",
         "wx-script/ztkd.py": "f88665f1b285e3c4b1ed94fa4308eaf70cabeb6b56989c2215ff64d6779a19cf"
-      }
+      },
+      "upstream_at": "2026-12-12 15:19",
+      "upstream_sha": "d4fe90a"
     },
     "wsng911/CMCC-sign": {
       "branch": "main",
@@ -248,7 +256,9 @@
         "cmcc_wed.py": "04ac68f9d959905f4fc1b6e24ed420ed5af09eaf5460d9b0fea122e3ed878d7e",
         "common.py": "bd87ea7cbcf16329c681de0b4ef60cab02facfc5f202545794f9f6982c19c627",
         "config.example.json": "8d296d6183b576ddeef07079b97fdd3c9eed0aa39ca2d3737c00e74f06d5d6d0"
-      }
+      },
+      "upstream_at": "2026-12-08 20:06",
+      "upstream_sha": "7ee0aef"
     },
     "yang7758258/ohhh_QL-Script": {
       "branch": "main",
@@ -347,7 +357,9 @@
         "环境变量说明-酷狗概念版.md": "3a0b5c24fd4cac93a306472667924efafe8d1e508c9300afecb16ddec22d880f",
         "预览-取Token界面.png": "666035a5aa1de451ea81b42275d1a15f4cbb6f1e5e6a21c88ce7f4e9867d029e",
         "龙湖取Token.exe": "2c2178e417d2a599c2aaef7a3d644cf1e74f1b4e654b1f771b631c07d2001c32"
-      }
+      },
+      "upstream_at": "2026-12-11 14:43",
+      "upstream_sha": "227ebef"
     },
     "yuriyoung997/cmcc-auto-signin": {
       "branch": "main",
@@ -530,9 +542,11 @@
         "tools/strategy_pack.py": "89215a50f84e9a2e212a34af6d0c281d5561b0e240c4fbec89c19a84a895450b",
         "webauth.py": "6ed28c52be3aa889e98e4c817d140aaeb95a891b3e2e153ac77bcaf3d1a932f4",
         "签到领福利.spec": "734497f4164ccbb3ef0416b0cb0859f840a981a8bc23d8ed465c24c41d33eefb"
-      }
+      },
+      "upstream_at": "2026-12-11 11:35",
+      "upstream_sha": "e62b63d"
     }
   },
-  "synced_at": "2026-12-13T08:14:36+08:00",
+  "synced_at": "2026-12-13T08:21:14+08:00",
   "version": 1
 }

@@ -1,5 +1,5 @@
 {
-  "time": "2026-12-13 08:14",
+  "time": "2026-12-13 08:21",
   "date": "2026-12-13",
   "repo_url": "https://github.com/ilee593/yangmao-mirror",
   "total_added": 0,
@@ -15,7 +15,9 @@
       "updated": 0,
       "deleted": 0,
       "files": 178,
-      "error": ""
+      "error": "",
+      "upstream_at": "2026-12-11 11:35",
+      "upstream_sha": "e62b63d"
     },
     {
       "repo": "wsng911/CMCC-sign",
@@ -25,7 +27,9 @@
       "updated": 0,
       "deleted": 0,
       "files": 14,
-      "error": ""
+      "error": "",
+      "upstream_at": "2026-12-08 20:06",
+      "upstream_sha": "7ee0aef"
     },
     {
       "repo": "aliezencore/qingLongScripts",
@@ -35,7 +39,9 @@
       "updated": 0,
       "deleted": 0,
       "files": 25,
-      "error": ""
+      "error": "",
+      "upstream_at": "2026-12-07 16:20",
+      "upstream_sha": "c7ec43d"
     },
     {
       "repo": "yang7758258/ohhh_QL-Script",
@@ -45,7 +51,9 @@
       "updated": 0,
       "deleted": 0,
       "files": 94,
-      "error": ""
+      "error": "",
+      "upstream_at": "2026-12-11 14:43",
+      "upstream_sha": "227ebef"
     },
     {
       "repo": "3238614968/QLPublic",
@@ -55,7 +63,9 @@
       "updated": 0,
       "deleted": 0,
       "files": 23,
-      "error": ""
+      "error": "",
+      "upstream_at": "2026-11-30 09:12",
+      "upstream_sha": "be79b01"
     },
     {
       "repo": "WillpowerJin/ql-scripts",
@@ -65,7 +75,9 @@
       "updated": 0,
       "deleted": 0,
       "files": 115,
-      "error": ""
+      "error": "",
+      "upstream_at": "2026-12-12 10:05",
+      "upstream_sha": "7572ece"
     },
     {
       "repo": "lcmovie/YYB-GO-Script-i",
@@ -75,7 +87,9 @@
       "updated": 0,
       "deleted": 0,
       "files": 48,
-      "error": ""
+      "error": "",
+      "upstream_at": "2026-12-12 15:19",
+      "upstream_sha": "d4fe90a"
     }
   ],
   "skipped": [

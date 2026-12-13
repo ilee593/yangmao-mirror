@@ -196,6 +196,24 @@ def current_branch(dest):
         return "?"
 
 
+def upstream_commit(dest):
+    """上游最后一次提交的时间（转成北京时间）和短 sha。"""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", dest, "log", "-1", "--format=%cI%n%h"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        parts = proc.stdout.strip().split("\n")
+        if not parts or not parts[0]:
+            return "", ""
+        moment = datetime.fromisoformat(parts[0].replace("Z", "+00:00"))
+        return moment.astimezone(CST).strftime("%Y-%m-%d %H:%M"), (parts[1] if len(parts) > 1 else "")
+    except Exception:
+        return "", ""
+
+
 def move_to_deleted(src, repo_slug, rel, today):
     dst = os.path.join(DELETED_DIR, today, repo_slug, rel)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -268,17 +286,26 @@ def write_readme(now, results, totals, deleted_today):
         "- 上游删除的文件 → `_deleted/<日期>/<owner>__<repo>/`（保留原内容，不丢）",
         "- 含密钥特征的文件照原样镜像，仅在 [SKIPPED.md](SKIPPED.md) 里列一份提示",
         "",
-        "**最后同步**：%s (UTC+8)  " % now.strftime("%Y-%m-%d %H:%M"),
-        "**本次**：新增 %d / 更新 %d / 删除 %d" % (totals["added"], totals["updated"], totals["deleted"]),
+        "**镜像同步**：%s（UTC+8）  " % now.strftime("%Y-%m-%d %H:%M:%S"),
+        "**本次变化**：新增 %d / 更新 %d / 删除 %d" % (totals["added"], totals["updated"], totals["deleted"]),
         "",
-        "| 仓库 | 分支 | 文件数 | 本次变化 | 状态 |",
-        "|---|---|---|---|---|",
+        "| 仓库 | 分支 | 文件数 | 上游最后更新 | 本次变化 | 状态 |",
+        "|---|---|---:|---|---|---|",
     ]
     for item in results:
         change = "+%d ~%d -%d" % (item["added"], item["updated"], item["deleted"])
+        upstream_at = item.get("upstream_at") or "-"
         lines.append(
-            "| [%s](https://github.com/%s) | `%s` | %d | %s | %s |"
-            % (item["repo"], item["repo"], item["branch"] or "-", item["files"], change, status_badge(item["status"]))
+            "| [%s](https://github.com/%s) | `%s` | %d | %s | %s | %s |"
+            % (
+                item["repo"],
+                item["repo"],
+                item["branch"] or "-",
+                item["files"],
+                upstream_at,
+                change,
+                status_badge(item["status"]),
+            )
         )
     lines += ["", "## 最近的删除", ""]
     if deleted_today:
@@ -365,6 +392,8 @@ def main():
                 "deleted": 0,
                 "files": 0,
                 "error": "",
+                "upstream_at": "",
+                "upstream_sha": "",
             }
 
             ok, err = clone(repo, dest)
@@ -372,6 +401,8 @@ def main():
                 result["status"] = "gone"
                 result["error"] = err[:300]
                 result["branch"] = (previous.get(repo) or {}).get("branch", "")
+                result["upstream_at"] = (previous.get(repo) or {}).get("upstream_at", "")
+                result["upstream_sha"] = (previous.get(repo) or {}).get("upstream_sha", "")
                 if os.path.isdir(target):
                     whole = os.path.join(DELETED_DIR, today, repo_slug)
                     if os.path.isdir(whole):
@@ -387,6 +418,7 @@ def main():
                 continue
 
             result["branch"] = current_branch(dest)
+            result["upstream_at"], result["upstream_sha"] = upstream_commit(dest)
             files, oversized = iter_files(dest, cfg)
             upstream = dict(files)
             result["files"] = len(upstream)
@@ -402,7 +434,12 @@ def main():
                     deleted_today.append({"repo": repo, "path": rel})
 
             # 2) copy new / changed files
-            repo_manifest = {"branch": result["branch"], "files": {}}
+            repo_manifest = {
+                "branch": result["branch"],
+                "upstream_at": result["upstream_at"],
+                "upstream_sha": result["upstream_sha"],
+                "files": {},
+            }
             for rel, full in upstream.items():
                 new_sha = sha256(full)
                 repo_manifest["files"][rel] = new_sha
