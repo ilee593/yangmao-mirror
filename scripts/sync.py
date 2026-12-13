@@ -6,7 +6,8 @@ Rules:
   * files present in the previous manifest but gone upstream
                                   -> _deleted/<YYYY-MM-DD>/<owner>__<repo>/<path>
   * upstream repo unreachable/404  -> whole repos/<owner>__<repo> moved to _deleted/
-  * files matching a secret pattern are NOT published; they are listed in SKIPPED.md
+  * files matching a secret pattern are still mirrored (the upstream is public
+    anyway) but listed in SKIPPED.md as a heads-up
 
 Outputs (consumed by scripts/notify.py):
   _state/manifest.json   file list + sha256 of the last successful sync
@@ -230,9 +231,10 @@ def write_deleted_index(today, entries):
 
 def write_skipped(skipped):
     lines = [
-        "# 跳过公开的文件",
+        "# 凭据特征提示",
         "",
-        "以下文件命中密钥/凭据特征，未同步到公开仓库。需要查看请直接去上游仓库。",
+        "以下文件里出现了类似密钥 / 凭据的字符串。上游仓库本身就是公开的，"
+        "所以这里照原样镜像，仅作提示，方便日后排查。",
         "",
     ]
     if not skipped:
@@ -264,7 +266,7 @@ def write_readme(now, results, totals, deleted_today):
         "",
         "- 上游正常的文件 → `repos/<owner>__<repo>/`",
         "- 上游删除的文件 → `_deleted/<日期>/<owner>__<repo>/`（保留原内容，不丢）",
-        "- 命中密钥特征的文件不公开，记录在 [SKIPPED.md](SKIPPED.md)",
+        "- 含密钥特征的文件照原样镜像，仅在 [SKIPPED.md](SKIPPED.md) 里列一份提示",
         "",
         "**最后同步**：%s (UTC+8)  " % now.strftime("%Y-%m-%d %H:%M"),
         "**本次**：新增 %d / 更新 %d / 删除 %d" % (totals["added"], totals["updated"], totals["deleted"]),
@@ -406,8 +408,8 @@ def main():
                 repo_manifest["files"][rel] = new_sha
                 reason = scan_sensitive(full)
                 if reason:
+                    # 上游本来就是公开的，所以照原样镜像；这里只做提示，不跳过。
                     skipped.append({"repo": repo, "path": rel, "reason": reason})
-                    continue
                 dst = os.path.join(target, rel)
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 if os.path.exists(dst) and sha256(dst) == new_sha:

@@ -1,0 +1,495 @@
+name: release
+
+# 发布流水线：只产出 artifact，默认不创建 GitHub Release。
+#
+# 触发：
+#   · push tag v*                 → 构建全部平台产物，默认仅上传 artifact
+#   · workflow_dispatch           → 必须提供 tag；publish=true 时才发 Release，
+#                                   且 publish 作业绑定 environment: release
+#                                   （仓库需为该 environment 配置人工审批）
+#
+# 边界：构建与校验都不执行真实签到，不读取 configs/，不注入任何真实账号、令牌或凭证。
+# Docker 默认只 build（不 push）；push 需要显式 input，registry 凭证只从 secrets 读取。
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "发布标签（vX.Y.Z）；留空则使用当前 ref 名"
+        required: false
+        default: ""
+      ref:
+        description: "可选：试跑构建的分支/提交（如 main）；仅允许 publish=false 且 push_docker=false"
+        required: false
+        default: ""
+      publish:
+        description: "人工确认后发布 GitHub Release（需要 environment: release 审批）"
+        type: boolean
+        default: false
+      push_docker:
+        description: "推送多架构 Docker 镜像（使用 secrets 中的 registry 凭证）"
+        type: boolean
+        default: false
+      registry:
+        description: "容器 registry（仅 push_docker 时使用）"
+        type: string
+        default: "ghcr.io"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    name: 版本校验
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      ref: ${{ steps.meta.outputs.ref }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || inputs.tag || github.ref }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.9"
+
+      - name: Resolve release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          INPUT_PUSH_DOCKER: ${{ inputs.push_docker }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="$INPUT_TAG"
+          if [ -n "$INPUT_REF" ]; then
+            if [ "$INPUT_PUBLISH" = "true" ] || [ "$INPUT_PUSH_DOCKER" = "true" ]; then
+              echo "::error::试跑参数 ref 仅用于默认构建校验，不能与 publish 或 push_docker 同用"
+              exit 1
+            fi
+            checkout_ref="$(git rev-parse HEAD)"
+            if [ -z "$tag" ]; then
+              ver="$(python -c "import pathlib, sys; sys.path.insert(0, 'tools'); import check_version; print(check_version.read_runtime_version(pathlib.Path('.')))")"
+              tag="v$ver"
+            fi
+          else
+            if [ -z "$tag" ]; then
+              tag="$REF_NAME"
+            fi
+            checkout_ref="$tag"
+          fi
+          case "$tag" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::tag 必须是 vX.Y.Z（当前：'$tag'）；workflow_dispatch 请填写 tag 或试跑参数 ref"; exit 1 ;;
+          esac
+
+          out="$(python tools/check_version.py --tag "$tag")"
+          version="$(printf '%s\n' "$out" | sed -n 's/^version=//p')"
+          if [ -z "$version" ]; then
+            echo "::error::无法从 check_version.py 解析版本号"; exit 1
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "ref=$checkout_ref" >> "$GITHUB_OUTPUT"
+          echo "版本：$tag（$version），检出：$checkout_ref"
+
+  build-windows:
+    name: Windows x64
+    needs: meta
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -c constraints-release.txt pywebview pyinstaller
+
+      # 沿用仓库唯一的 Windows 打包配置；不改 spec 行为。
+      - name: Build desktop executable
+        run: |
+          python -m PyInstaller --noconfirm --clean 签到领福利.spec
+          if (-not (Test-Path "dist/签到领福利.exe")) {
+            throw "Build failed: dist/签到领福利.exe not found"
+          }
+
+      - name: Package portable win64 archive
+        env:
+          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          $stageRoot = Join-Path $env:RUNNER_TEMP "cmcc-stage"
+          $pkgDir = Join-Path $stageRoot "cmcc-auto-signin"
+          if (Test-Path $stageRoot) { Remove-Item -Recurse -Force $stageRoot }
+          New-Item -ItemType Directory -Path $pkgDir -Force | Out-Null
+
+          # 1. 桌面端可执行文件
+          Copy-Item "dist/签到领福利.exe" -Destination $pkgDir
+
+          # 2. 运行时白名单脚本（绝对排除 configs/、gui_data/、logs/、tests/ 等）
+          $pyAllow = @(
+            "app_desktop.py", "coc_crypto.py", "common.py", "dashboard.py",
+            "disk_imports.py", "features.py", "har_import.py", "headless.py",
+            "mail_watch.py", "probe_fj.py", "pull_token_phone.py",
+            "qqt_endpoints.py", "qqt_login.py", "region.py", "run_all.py", "run_hidden.py", "stats_store.py", "strategy.py", "task_runner.py",
+            "webauth.py"
+          )
+          foreach ($f in $pyAllow) {
+            if (Test-Path $f) { Copy-Item $f -Destination $pkgDir }
+          }
+          Get-ChildItem -Path . -Filter "cmcc_*.py" -File | ForEach-Object {
+            Copy-Item $_.FullName -Destination $pkgDir
+          }
+          if (Test-Path "cmcc_platform") {
+            $platDest = Join-Path $pkgDir "cmcc_platform"
+            New-Item -ItemType Directory -Path $platDest -Force | Out-Null
+            Get-ChildItem -Path "cmcc_platform" -Filter "*.py" -File | ForEach-Object {
+              Copy-Item $_.FullName -Destination $platDest
+            }
+          }
+
+          # 3. 辅助脚本、批处理、配置模板与说明文档
+          $otherFiles = @(
+            "pull_token_iphone.js", "config.example.json", "config_fj.example.json",
+            "requirements.txt", "app.ico", "README.md", "LICENSE", "CHANGELOG.md"
+          )
+          foreach ($f in $otherFiles) {
+            if (Test-Path $f) { Copy-Item $f -Destination $pkgDir }
+          }
+          Get-ChildItem -Path . -Filter "run_*.bat" -File | ForEach-Object {
+            Copy-Item $_.FullName -Destination $pkgDir
+          }
+
+          # 4. 前端静态资源与接口文档
+          Copy-Item "static" -Destination (Join-Path $pkgDir "static") -Recurse
+          if (Test-Path "docs") {
+            $docsDest = Join-Path $pkgDir "docs"
+            New-Item -ItemType Directory -Path $docsDest -Force | Out-Null
+            Get-ChildItem -Path "docs" -Filter "*.md" -File | ForEach-Object {
+              Copy-Item $_.FullName -Destination $docsDest
+            }
+            if (Test-Path "docs/images") {
+              $imgDest = Join-Path $docsDest "images"
+              New-Item -ItemType Directory -Path $imgDest -Force | Out-Null
+              Get-ChildItem -Path "docs/images" -Filter "*.png" -File | ForEach-Object {
+                Copy-Item $_.FullName -Destination $imgDest
+              }
+            }
+          }
+
+          # 5. 生成便携压缩包（SHA256SUMS 由 summary 作业统一生成）
+          $zipName = "cmcc-auto-signin-$tag-win64.zip"
+          Compress-Archive -Path $pkgDir -DestinationPath $zipName -Force
+          if (-not (Test-Path $zipName)) { throw "Build failed: $zipName not found" }
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-windows-x64
+          path: cmcc-auto-signin-*-win64.zip
+          if-no-files-found: error
+
+  build-macos:
+    name: macOS ${{ matrix.arch }}
+    needs: meta
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macos-15 是 arm64；macos-15-intel 是最后一个 x86_64 镜像。
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # build_macos.sh 自己安装依赖、ad-hoc 签名、生成 DMG 与 .sha256；
+      # 架构通过 CMCC_MACOS_ARCH 传入（脚本也接受 argv[1]，这里统一用环境变量）。
+      - name: Build .app and DMG
+        env:
+          CMCC_MACOS_ARCH: ${{ matrix.arch }}
+        run: ./packaging/macos/build_macos.sh
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-macos-${{ matrix.arch }}
+          path: |
+            dist/macos/cmcc-auto-signin-macos-${{ matrix.arch }}.dmg
+            dist/macos/cmcc-auto-signin-macos-${{ matrix.arch }}.dmg.sha256
+          if-no-files-found: error
+
+  build-linux:
+    name: Linux ${{ matrix.arch }}
+    needs: meta
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install runtime dependencies
+        run: python -m pip install -r requirements.txt -c constraints-release.txt
+
+      - name: Build tar.gz
+        run: ./packaging/linux/build.sh --arch ${{ matrix.arch }}
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-linux-${{ matrix.arch }}
+          path: dist/linux/cmcc-console-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  build-docker:
+    name: Docker 多架构构建
+    needs: meta
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # 默认只验证 amd64 + arm64 能构建，不 push；push 见 publish-docker。
+      - name: Build multi-arch image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false
+          load: false
+          outputs: type=cacheonly
+          tags: cmcc-auto-signin:${{ needs.meta.outputs.tag }}
+
+  summary:
+    name: 汇总与校验
+    needs: [meta, build-windows, build-macos, build-linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: build-*
+          path: dist
+          merge-multiple: true
+
+      # 再次校验版本（tag 与 common.py VERSION、CHANGELOG 段落），失败即中止发布。
+      - name: Verify version consistency
+        env:
+          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
+        run: python tools/check_version.py --tag "$RELEASE_TAG"
+
+      - name: Generate SHA256SUMS
+        run: |
+          set -euo pipefail
+          cd dist
+          shopt -s nullglob
+          files=( *.zip *.dmg *.tar.gz )
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::没有可汇总的构建产物"; exit 1
+          fi
+          sha256sum "${files[@]}" | sort -k2 > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Render release notes
+        env:
+          RELEASE_TAG: ${{ needs.meta.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.meta.outputs.version }}
+          TEMPLATE: docs/release/RELEASE_NOTES_TEMPLATE.md
+        run: |
+          python - <<'PY'
+          import os
+          import pathlib
+          import re
+
+          root = pathlib.Path(".")
+          tag = os.environ["RELEASE_TAG"]
+          version = os.environ["RELEASE_VERSION"]
+          template_path = root / os.environ["TEMPLATE"]
+
+          lines = (root / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+          heading = re.compile(r"^##\s+v" + re.escape(version) + r"(\s|$)")
+          start = next((i for i, line in enumerate(lines) if heading.match(line)), None)
+          if start is None:
+              raise SystemExit(f"CHANGELOG.md 缺少 v{version} 段落")
+          end = len(lines)
+          for i in range(start + 1, len(lines)):
+              if lines[i].startswith("## "):
+                  end = i
+                  break
+          notes = "\n".join(lines[start:end]).strip()
+
+          sums = (pathlib.Path("dist") / "SHA256SUMS.txt").read_text(encoding="utf-8").strip()
+          body = template_path.read_text(encoding="utf-8")
+          body = (
+              body.replace("{{TAG}}", tag)
+              .replace("{{VERSION}}", version)
+              .replace("{{CHANGELOG}}", notes)
+              .replace("{{SHA256SUMS}}", sums)
+          )
+          if "{{" in body:
+              raise SystemExit("Release 说明模板仍有未替换的占位符")
+
+          target = pathlib.Path("dist") / "RELEASE_BODY.md"
+          target.write_text(body + "\n", encoding="utf-8")
+          print(f"已生成 {target}（{len(body)} bytes）")
+          PY
+
+      - name: Upload release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          path: dist/
+          if-no-files-found: error
+
+  # 默认不发布。只有 workflow_dispatch 显式 publish=true 才进入，并且必须经过
+  # environment: release 的人工审批（仓库 Settings → Environments 配置 Required reviewers）。
+  publish-release:
+    name: 发布 GitHub Release（人工确认）
+    if: ${{ inputs.publish }}
+    needs: [meta, summary]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Download release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle
+          path: release
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.meta.outputs.tag }}
+          body_path: release/RELEASE_BODY.md
+          generate_release_notes: false
+          files: |
+            release/*.zip
+            release/*.dmg
+            release/*.tar.gz
+            release/SHA256SUMS.txt
+
+  # Docker 推送同样需要显式开关，且绑定 environment: release 人工审批。
+  # 默认 registry 为 ghcr.io：用户名取 github.actor，令牌取 GITHUB_TOKEN；
+  # 其他 registry 通过 secrets.REGISTRY_USERNAME / secrets.REGISTRY_TOKEN 提供。
+  publish-docker:
+    name: 推送多架构镜像（人工确认）
+    if: ${{ inputs.push_docker }}
+    needs: [meta, build-docker]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.ref }}
+
+      - name: Compute image name
+        id: image
+        env:
+          REGISTRY: ${{ inputs.registry }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          name="$(printf '%s/%s' "$REGISTRY" "$REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ inputs.registry }}
+          username: ${{ secrets.REGISTRY_USERNAME || github.actor }}
+          password: ${{ secrets.REGISTRY_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Push multi-arch image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.image.outputs.name }}:${{ needs.meta.outputs.tag }}

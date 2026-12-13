@@ -4,20 +4,20 @@
 
 - 上游正常的文件 → `repos/<owner>__<repo>/`
 - 上游删除的文件 → `_deleted/<日期>/<owner>__<repo>/`（保留原内容，不丢）
-- 命中密钥特征的文件不公开，记录在 [SKIPPED.md](SKIPPED.md)
+- 含密钥特征的文件照原样镜像，仅在 [SKIPPED.md](SKIPPED.md) 里列一份提示
 
-**最后同步**：2026-12-13 08:08 (UTC+8)  
-**本次**：新增 6 / 更新 0 / 删除 0
+**最后同步**：2026-12-13 08:10 (UTC+8)  
+**本次**：新增 4 / 更新 0 / 删除 0
 
 | 仓库 | 分支 | 文件数 | 本次变化 | 状态 |
 |---|---|---|---|---|
-| [yuriyoung997/cmcc-auto-signin](https://github.com/yuriyoung997/cmcc-auto-signin) | `main` | 176 | +0 ~0 -0 | ✅ 正常 |
-| [wsng911/CMCC-sign](https://github.com/wsng911/CMCC-sign) | `main` | 14 | +0 ~0 -0 | ✅ 正常 |
+| [yuriyoung997/cmcc-auto-signin](https://github.com/yuriyoung997/cmcc-auto-signin) | `main` | 178 | +2 ~0 -0 | ✅ 正常 |
+| [wsng911/CMCC-sign](https://github.com/wsng911/CMCC-sign) | `main` | 14 | +1 ~0 -0 | ✅ 正常 |
 | [aliezencore/qingLongScripts](https://github.com/aliezencore/qingLongScripts) | `main` | 25 | +0 ~0 -0 | ✅ 正常 |
 | [yang7758258/ohhh_QL-Script](https://github.com/yang7758258/ohhh_QL-Script) | `main` | 94 | +0 ~0 -0 | ✅ 正常 |
 | [3238614968/QLPublic](https://github.com/3238614968/QLPublic) | `main` | 23 | +0 ~0 -0 | ✅ 正常 |
-| [WillpowerJin/ql-scripts](https://github.com/WillpowerJin/ql-scripts) | `main` | 115 | +6 ~0 -0 | ✅ 正常 |
-| [lcmovie/YYB-GO-Script-i](https://github.com/lcmovie/YYB-GO-Script-i) | `main` | 48 | +0 ~0 -0 | ✅ 正常 |
+| [WillpowerJin/ql-scripts](https://github.com/WillpowerJin/ql-scripts) | `main` | 115 | +0 ~0 -0 | ✅ 正常 |
+| [lcmovie/YYB-GO-Script-i](https://github.com/lcmovie/YYB-GO-Script-i) | `main` | 48 | +1 ~0 -0 | ✅ 正常 |
 
 ## 最近的删除
 

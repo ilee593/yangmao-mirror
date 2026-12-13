@@ -16,20 +16,9 @@ exclude_dirs:
   - .git
   - node_modules
   - __pycache__
-  - .github
-  - .idea
-  - .vscode
 
-# 同步时跳过的文件名模式（fnmatch）
-exclude_files:
-  - .env
-  - "*.pem"
-  - "*.key"
-  - "*.p12"
-  - "*.pfx"
-  - "*.keystore"
-  - "id_rsa*"
-  - "*.log"
+# 同步时跳过的文件名模式（fnmatch）。留空表示全部镜像。
+exclude_files: []
 
-# 单文件上限，超过就不镜像（字节）
-max_file_size: 5242880
+# 单文件上限，超过就不镜像（字节）；50MB
+max_file_size: 52428800

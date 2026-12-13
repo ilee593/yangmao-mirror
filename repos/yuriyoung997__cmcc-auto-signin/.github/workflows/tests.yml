@@ -1,0 +1,89 @@
+name: tests
+
+# 只跑单元测试：用例全部用临时目录与假响应，不读 configs/、不发任何真实请求，
+# 所以凭证不会进 CI（README 里「不要用 GitHub Actions 跑」指的是签到任务本身）。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unittest:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows 是实际运行环境；Linux x64 用来覆盖文件锁的 fcntl 分支。
+        # ubuntu-latest 已升到 26.04，setup-python 不再提供 3.9；固定 24.04 才能继续测最低版本。
+        # 新增三条腿（均为 GitHub 官方标签）：
+        #   ubuntu-24.04-arm  Linux arm64
+        #   macos-15          macOS arm64 / Apple Silicon
+        #   macos-15-intel    macOS x86_64 / Intel
+        # 注意原定的两个旧标签都已退役，继续用会让作业永远排队到超时：
+        #   macos-13 于 2025-12-04 退役 → 官方替代 macos-15-intel（最后一个 x86_64 镜像，2027-08 后下线）
+        #   macos-14 于 2026-11-02 退役 → 官方替代 macos-15（arm64）
+        os:
+          - windows-latest
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
+          - macos-15
+          - macos-15-intel
+        # 3.9 是 README 承诺的最低版本，必须真的能跑；3.12 是主流版本。
+        python-version: ["3.9", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        # PyYAML 供 tests/test_release_workflows.py 解析 release.yml，pytest 统一跑全部用例。
+        run: python -m pip install -r requirements.txt pyyaml pytest
+
+      # pywebview 原生窗口依赖 GUI 栈（Linux 需 WebKitGTK + DISPLAY），headless Linux
+      # runner 两者都没有，安装或 import webview 都可能失败。requirements.txt 已把它
+      # 注释掉，单测也不依赖它（app_desktop 对 import webview 做了 try/except 并回退浏览器）。
+      # CI 因此不安装 pywebview；下面这个桌面入口自检跳过无头 Linux，避免触发相关失败。
+      - name: Check desktop entrypoint imports (skip headless Linux)
+        if: runner.os != 'Linux'
+        run: python -c "import app_desktop; print('desktop entrypoint import OK')"
+
+      - name: Run tests
+        # --durations 列出最慢的 15 个用例，便于发现变慢的测试
+        run: python -m pytest -q --durations=15
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install ruff
+        run: python -m pip install ruff
+
+      - name: Run ruff
+        run: ruff check .
+
+  js-lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install ESLint
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint:js
+
+      - name: Run Frontend Behavior Tests
+        run: npm run test:js

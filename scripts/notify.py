@@ -139,7 +139,7 @@ def main():
     skipped = summary.get("skipped") or []
     if skipped:
         lines.append("")
-        lines.append("🚫 跳过 %d 个疑似含密钥的文件，见 SKIPPED.md" % len(skipped))
+        lines.append("⚠️ %d 个文件含凭据特征（已照原样镜像），见 SKIPPED.md" % len(skipped))
 
     lines.append("")
     lines.append('<a href="%s">查看仓库</a>' % esc(summary.get("repo_url", "")))
