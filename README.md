@@ -1,0 +1,30 @@
+# yangmao-mirror
+
+自动镜像我的 GitHub 星标列表 [`yangmao`](https://github.com/stars/ilee593/lists/yangmao/) 里的仓库，每 4 小时同步一次。
+
+- 上游正常的文件 → `repos/<owner>__<repo>/`
+- 上游删除的文件 → `_deleted/<日期>/<owner>__<repo>/`（保留原内容，不丢）
+- 命中密钥特征的文件不公开，记录在 [SKIPPED.md](SKIPPED.md)
+
+**最后同步**：2026-12-13 08:08 (UTC+8)  
+**本次**：新增 6 / 更新 0 / 删除 0
+
+| 仓库 | 分支 | 文件数 | 本次变化 | 状态 |
+|---|---|---|---|---|
+| [yuriyoung997/cmcc-auto-signin](https://github.com/yuriyoung997/cmcc-auto-signin) | `main` | 176 | +0 ~0 -0 | ✅ 正常 |
+| [wsng911/CMCC-sign](https://github.com/wsng911/CMCC-sign) | `main` | 14 | +0 ~0 -0 | ✅ 正常 |
+| [aliezencore/qingLongScripts](https://github.com/aliezencore/qingLongScripts) | `main` | 25 | +0 ~0 -0 | ✅ 正常 |
+| [yang7758258/ohhh_QL-Script](https://github.com/yang7758258/ohhh_QL-Script) | `main` | 94 | +0 ~0 -0 | ✅ 正常 |
+| [3238614968/QLPublic](https://github.com/3238614968/QLPublic) | `main` | 23 | +0 ~0 -0 | ✅ 正常 |
+| [WillpowerJin/ql-scripts](https://github.com/WillpowerJin/ql-scripts) | `main` | 115 | +6 ~0 -0 | ✅ 正常 |
+| [lcmovie/YYB-GO-Script-i](https://github.com/lcmovie/YYB-GO-Script-i) | `main` | 48 | +0 ~0 -0 | ✅ 正常 |
+
+## 最近的删除
+
+本次没有删除。
+
+## 说明
+
+- 仅作备份与学习用途，版权归各原作者所有；如有侵权请联系删除。
+- 同步脚本：`scripts/sync.py`；配置：`config.yml`。
+- 本文件由脚本自动生成，手改会在下次同步时被覆盖。

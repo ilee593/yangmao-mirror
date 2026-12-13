@@ -1,0 +1,10 @@
+config.json
+.cmcc_jwt_*.json
+.cmcc_session_*.json
+.cmcc_mint_*.json
+.cmcc_activity_session_*.json
+awards.json
+settings.json
+__pycache__/
+*.pyc
+*.log

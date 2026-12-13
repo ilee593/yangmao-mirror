@@ -1,0 +1,38 @@
+# 中国移动每日签到本地配置
+# 复制为 config.yaml 后填写；config.yaml 已在 .gitignore 中，不要提交
+# app_token 是账号敏感凭证，只放本地或青龙环境变量
+
+accounts:
+  - name: "主号"
+    phone: "13800000000"
+    # 抓包得到：App → 我的 → 签到领流量
+    # POST wx.10086.cn/qwhdsso/appTokenLogin 请求体里的 token 完整值
+    app_token: "your_app_token_here"
+
+  # - name: "小号"
+  #   phone: "13900000000"
+  #   app_token: "second_app_token_here"
+
+region:
+  # 省/市编码，与抓包请求体里的 provinceCode / cityCode 保持一致
+  # 默认北京；其它地区按抓包值改（辽宁 240 / 0429，湖南 731 / 0731）
+  # 注意：provinceCode 不是区号，北京是 100；cityCode 才是区号 010
+  province_code: "100"
+  city_code: "010"
+  carrier_operator: "002"
+  app_version_code: "12.5.4"
+
+activity:
+  id: "1021122301"
+  channel_id: "P00000109876"
+
+run:
+  mode: "run"        # run | dry-run（dry-run 只查状态，不签到不领奖）
+  claim: true        # 是否领取累计/连签奖励
+  delay: 0           # 启动前随机延迟秒数上限，定时任务建议 0~600
+  state_dir: ""      # 凭证缓存目录；留空本地用脚本旁 state/，青龙用 /ql/data/cmcc
+
+notify:
+  # 青龙会自动走 notify.py；本地可用下面两个
+  bark_url: ""
+  pushplus_token: ""

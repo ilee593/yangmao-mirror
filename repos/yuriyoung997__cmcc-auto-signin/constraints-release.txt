@@ -1,0 +1,12 @@
+# 发布与 Docker 镜像使用的运行时依赖版本锁定（requirements.txt 仍只写下限，供源码用户自由升级）。
+# 这些版本已在本机 Python 3.12 / Windows 上跑通完整测试；升级时同步改这里并让 CI、发布试跑通过。
+# pywebview / pyinstaller 暂不锁定：各平台打包可用版本尚未逐一验证（未真机验证）。
+requests==2.34.2
+urllib3==2.8.0
+certifi==2026.11.20
+idna==3.21
+charset-normalizer==3.5.3
+pycryptodome==4.7.0
+cryptography==51.0.1
+cffi==2.1.1
+pycparser==3.12

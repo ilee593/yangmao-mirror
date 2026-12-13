@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "version": 1,
+  "issued_at": "",
+  "note": "内置登记表的初始副本",
+  "activities": {
+    "qwhd": {
+      "name": "全国签到",
+      "enabled": true
+    },
+    "doumi": {
+      "name": "AI豆苗养成记",
+      "enabled": true
+    },
+    "qqt": {
+      "name": "全球通签到",
+      "enabled": true
+    },
+    "coc": {
+      "name": "周三充值日 7 日打卡",
+      "enabled": true
+    },
+    "coclucky": {
+      "name": "幸运三日签",
+      "enabled": true
+    },
+    "voucher": {
+      "name": "领券中心",
+      "enabled": true
+    },
+    "wed": {
+      "name": "周三充值日",
+      "enabled": true
+    },
+    "seckill": {
+      "name": "秒杀",
+      "enabled": true
+    },
+    "satisfaction": {
+      "name": "满意度",
+      "enabled": true
+    },
+    "bass": {
+      "name": "福建活动",
+      "enabled": true,
+      "provinces": [
+        "591"
+      ]
+    },
+    "cut": {
+      "name": "福建砍价",
+      "enabled": true,
+      "provinces": [
+        "591"
+      ]
+    },
+    "fjclock": {
+      "name": "福建天天打卡",
+      "enabled": true,
+      "provinces": [
+        "591"
+      ]
+    },
+    "luck": {
+      "name": "优惠专区抽奖",
+      "enabled": true,
+      "provinces": [
+        "591"
+      ]
+    },
+    "xxl": {
+      "name": "一起消消乐",
+      "enabled": true,
+      "provinces": [
+        "591"
+      ]
+    },
+    "xunbao": {
+      "name": "环闽寻宝记",
+      "enabled": true,
+      "provinces": [
+        "591"
+      ]
+    },
+    "zhangzhou": {
+      "name": "山海漳州翻卡",
+      "enabled": true,
+      "cities": [
+        "0596"
+      ],
+      "ends": "2026-12-31",
+      "params": {
+        "url": "https://wx.10086.cn/qwhdhub/flipcard/1026091528?A_C_CODE=SJU8qQs1Lm&channelId=P00000132584&yx=1611490001"
+      }
+    }
+  }
+}

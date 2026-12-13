@@ -1,0 +1,43 @@
+# 百度推荐官（优选推荐官）每日任务配置示例
+# 复制为 config.yaml 后填写实际账号（config.yaml 已在 .gitignore，不要提交）
+
+accounts:
+  # 方式一：账号密码（推荐，登录态自动续期，首次可能需要短信验证一次）
+  - name: "主号"
+    phone: "13800138000"
+    password: "你的百度密码"
+    # proxy: ""               # 可选：固定 IP，host:port[:user:pass] 或 user:pass@host:port
+
+  # 方式二：直接填 Cookie（抓包百度 App，含 BDUSS 即可；会过期，过期后需更新）
+  # - name: "小号"
+  #   cookie: "BDUSS=xxx; STOKEN=xxx; BAIDUID=xxx"
+
+# 做哪些任务：cardclk 商品点击 / randomsearch 随机搜索 / jump 京东券 / dress 穿搭助手
+task_types: ["cardclk", "randomsearch", "jump", "dress"]
+max_per_task: 0             # 每任务最多次数，0 = 跑满
+cash_out: false             # true = 任务做完自动兑换 + 提现
+sms_wait: 60                # 等短信验证码秒数
+
+# 设备指纹：建议填自己真机抓包值（抓百度 App 任意请求 URL 里的 zid 参数），不填用内置/生成值
+# cuid: ""
+# zid: ""
+
+# 全局代理池（账号自带 proxy 优先；触发风控时轮换）
+# proxy_pool:
+#   - "host:port:user:pass"
+
+delay: "5-10"               # 任务间隔秒（"最小-最大"）
+timeout: 25                 # 单次请求超时秒
+
+# 通知配置（可选）
+# 与仓库中其它脚本（kugou / huazhu 等）兼容
+notify:
+  bark_url: ""
+  bark_key: ""
+  bark_server: "https://api.day.app"
+  bark_group: "百度推荐官"
+  bark_sound: ""
+  bark_icon: ""
+  bark_level: ""
+  pushplus_token: ""        # PushPlus 微信推送 Token
+  pushplus_topic: ""        # 群组编码（可选）

@@ -1,0 +1,53 @@
+# Headless deployment: web console + in-container scheduler.
+#
+# The dashboard token is mounted as a Docker secret and never baked into the
+# image. Create it once before `docker compose up`:
+#   mkdir -p secrets
+#   python -c "import secrets;print(secrets.token_urlsafe(32))" > secrets/cmcc_dash_token.txt
+#
+# The console port is published on host loopback only; put a TLS reverse proxy
+# (Caddy/nginx/Traefik) in front for LAN/Internet access (docs/platform/docker.md).
+name: cmcc-auto-signin
+
+services:
+  dashboard:
+    build: .
+    image: cmcc-auto-signin:local
+    restart: unless-stopped
+    environment:
+      CMCC_DATA_DIR: /data
+      CMCC_DASH_HOST: 0.0.0.0
+      CMCC_DASH_PORT: "8765"
+      CMCC_DASH_TOKEN_FILE: /run/secrets/cmcc_dash_token
+      # 局域网直接访问需显式追加白名单（含端口），例如：
+      # CMCC_DASH_TRUSTED_AUTHORITIES: "nas.example:8765,192.168.1.10:8765"
+      TZ: Asia/Shanghai
+    secrets:
+      - cmcc_dash_token
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - cmcc-data:/data
+
+  scheduler:
+    build: .
+    image: cmcc-auto-signin:local
+    restart: unless-stopped
+    command: ["python", "-m", "cmcc_platform.docker_runner"]
+    environment:
+      CMCC_DATA_DIR: /data
+      TZ: Asia/Shanghai
+    volumes:
+      - cmcc-data:/data
+    depends_on:
+      dashboard:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+volumes:
+  cmcc-data:
+
+secrets:
+  cmcc_dash_token:
+    file: ./secrets/cmcc_dash_token.txt

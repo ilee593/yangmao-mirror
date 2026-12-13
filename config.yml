@@ -1,0 +1,35 @@
+# 每次同步会优先用这个星标列表里的仓库（需要 GH_STAR_LIST_TOKEN）；
+# 读不到时回退到下面的 repos 列表。
+star_list_name: yangmao
+
+repos:
+  - yuriyoung997/cmcc-auto-signin
+  - wsng911/CMCC-sign
+  - aliezencore/qingLongScripts
+  - yang7758258/ohhh_QL-Script
+  - 3238614968/QLPublic
+  - WillpowerJin/ql-scripts
+  - lcmovie/YYB-GO-Script-i
+
+# 同步时跳过的目录（相对仓库根）
+exclude_dirs:
+  - .git
+  - node_modules
+  - __pycache__
+  - .github
+  - .idea
+  - .vscode
+
+# 同步时跳过的文件名模式（fnmatch）
+exclude_files:
+  - .env
+  - "*.pem"
+  - "*.key"
+  - "*.p12"
+  - "*.pfx"
+  - "*.keystore"
+  - "id_rsa*"
+  - "*.log"
+
+# 单文件上限，超过就不镜像（字节）
+max_file_size: 5242880

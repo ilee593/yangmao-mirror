@@ -1,0 +1,17 @@
+{
+  "app_token": "JSESSIONID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx; UID=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx; Comment=SessionServer-unity; Path=/;HTTPOnly; ticketID=NingBo",
+  "phone": "1xxxxxxxxxx",
+  "province_code": "731",
+  "city_code": "0731",
+  "carrier_operator": "002",
+  "app_version_code": "12.5.2",
+  "activity_id": "1021122301",
+  "channel_id": "P00000109876",
+  "voucher_uid": "",
+  "coc3_ticket": "",
+  "serverchan_sendkey": "",
+  "bark_url": "",
+  "pushplus_token": "",
+  "tg_bot_token": "",
+  "tg_user_id": ""
+}

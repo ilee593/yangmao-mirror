@@ -1,0 +1,95 @@
+{
+  "time": "2026-12-13 08:08",
+  "date": "2026-12-13",
+  "repo_url": "https://github.com/ilee593/yangmao-mirror",
+  "total_added": 6,
+  "total_updated": 0,
+  "total_deleted": 0,
+  "changed": true,
+  "repos": [
+    {
+      "repo": "yuriyoung997/cmcc-auto-signin",
+      "status": "ok",
+      "branch": "main",
+      "added": 0,
+      "updated": 0,
+      "deleted": 0,
+      "files": 176,
+      "error": ""
+    },
+    {
+      "repo": "wsng911/CMCC-sign",
+      "status": "ok",
+      "branch": "main",
+      "added": 0,
+      "updated": 0,
+      "deleted": 0,
+      "files": 14,
+      "error": ""
+    },
+    {
+      "repo": "aliezencore/qingLongScripts",
+      "status": "ok",
+      "branch": "main",
+      "added": 0,
+      "updated": 0,
+      "deleted": 0,
+      "files": 25,
+      "error": ""
+    },
+    {
+      "repo": "yang7758258/ohhh_QL-Script",
+      "status": "ok",
+      "branch": "main",
+      "added": 0,
+      "updated": 0,
+      "deleted": 0,
+      "files": 94,
+      "error": ""
+    },
+    {
+      "repo": "3238614968/QLPublic",
+      "status": "ok",
+      "branch": "main",
+      "added": 0,
+      "updated": 0,
+      "deleted": 0,
+      "files": 23,
+      "error": ""
+    },
+    {
+      "repo": "WillpowerJin/ql-scripts",
+      "status": "ok",
+      "branch": "main",
+      "added": 6,
+      "updated": 0,
+      "deleted": 0,
+      "files": 115,
+      "error": ""
+    },
+    {
+      "repo": "lcmovie/YYB-GO-Script-i",
+      "status": "ok",
+      "branch": "main",
+      "added": 0,
+      "updated": 0,
+      "deleted": 0,
+      "files": 48,
+      "error": ""
+    }
+  ],
+  "skipped": [
+    {
+      "repo": "wsng911/CMCC-sign",
+      "path": "cmcc_session.py",
+      "reason": "hardcoded_cookie"
+    },
+    {
+      "repo": "lcmovie/YYB-GO-Script-i",
+      "path": "wx-script/cw.js",
+      "reason": "private_key"
+    }
+  ],
+  "failures": [],
+  "deleted": []
+}

@@ -1,0 +1,3 @@
+# Remote console integration
+
+`webauth.py` is not wired into the console. Before exposing it, call `bind_policy` before binding, require `verify_token` on every request, and call `valid_host_origin` with explicit trusted authorities including ports. Never derive the allowlist from request headers. Protect token creation and storage with OS access controls; on Windows mode 0600 does not enforce a private ACL, so configure an appropriate ACL. Avoid putting tokens in URLs or logs. Use a TLS reverse proxy for remote traffic and restrict direct access to the backend. Existing localhost Host and Origin checks must remain in place.

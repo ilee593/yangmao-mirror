@@ -1,0 +1,105 @@
+# 私有 / 本地工程（不进本仓库；搁置或未发布）
+yongpai/
+ksjsb/
+vps8/
+yyb-go/
+
+# 密钥与本地配置
+**/config.yaml
+**/config.json
+**/.env
+**/.env.*
+# WorkBuddy 短信登录凭据（accessToken / refreshToken 明文，0600）
+**/credentials.json
+**/wb_login_result.json
+
+# Python
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/venv/
+**/*.egg-info/
+.pytest_cache/
+
+# 本地 session 缓存（含敏感登录态）
+**/.sessions/
+**/cookie_cache.json
+**/token_cache.json
+**/session_cache.json
+**/device_cache.json
+**/fun_device_cache.json
+**/bafu_session_cache.json
+**/bfsh_session_cache.json
+**/bfsh_v2_cache.json
+**/tuiguangbao_session_cache.json
+**/login_qr.png
+**/login_qr.html
+
+# 逆向产物 / 大体积本地文件（不进仓库）
+**/reverse/
+**/capture/
+**/*.apk
+**/*.dex
+**/*.so
+**/*.bak
+**/frida-server*
+**/hluda-server*
+**/*.xz
+
+# 日志与系统
+**/*.log
+.DS_Store
+.idea/
+.vscode/
+
+# 亚朵九宫格：本地 CLIP 模型与未标注样本
+yaduo/models/
+yaduo/nine_unknown/
+
+# 电信 AI 奇遇本地状态（电信凭证缓存 / 领奖记录，含敏感登录态）
+dianxin/state/
+
+# 电信营业厅本地状态（Token 缓存，含敏感登录态）
+tianyi/state/
+
+# 电信等级权益本地状态（Token 缓存 / 领取记录）
+telecom_rights/state/
+
+# 移动签到本地状态（jwt 凭证缓存，含敏感登录态）
+cmcc/state/
+
+# 酷狗本地抢提现（不公开；redeem.py / 本地脚本 / 日志都不进仓库）
+kugou/redeem.py
+kugou/local/
+
+# 今平湖本地登录态缓存（access_token，含敏感登录态）
+jinpinghu/state/
+
+# 百度推荐官本地登录态缓存（BDUSS/Cookie，含敏感登录态）
+baidu/state/
+
+# AI世界本地状态（token 凭证缓存，含敏感登录态）
+aiworld/state/
+
+# 糖果生活本地状态（refreshToken/accessToken 缓存，含敏感登录态）
+tangguo/state/
+tangguo/_selftest.py
+tangguo/_selftest.out
+
+# 华住会本地状态（同盾 deviceToken 缓存，含设备指纹）
+huazhu/state/
+
+# IDE 元数据 / 编辑器临时文件
+**/.marscode/
+**/*.swp
+
+# 本地保留的原版/测试脚本（不入库，也不由订阅拉到）
+dianxin/电信白嫖话费*.py
+sfsy/顺丰速运日常任务v1.3.py
+sfsy/test_daily.py
+
+# 电信 AI 奇遇原脚本缓存（含登录态）
+dianxin/.telecom_ai119/
+
+# 代理协作规则（仅本地保留，不进仓库）
+AGENTS.md

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=中国移动自动签到
+Name[zh_CN]=中国移动自动签到
+Comment=Web 控制台（仅本机 127.0.0.1）
+Comment[zh_CN]=Web 控制台（仅本机 127.0.0.1）
+# 按实际解压位置修改。已经有常驻服务时，第二个实例会因端口占用退出，
+# 这里用 `|| xdg-open` 兜底打开已在运行的控制台。
+Exec=sh -c '"$HOME/.local/opt/cmcc-console/cmcc-console" --port 8765 --open-browser || xdg-open http://127.0.0.1:8765'
+Terminal=false
+Categories=Utility;
+Icon=applications-internet
+StartupNotify=false

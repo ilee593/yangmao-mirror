@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>签到控制台</title>
+<script>try{var _t=localStorage.getItem('cmcc_theme');if(_t==='light'||_t==='dark')document.documentElement.dataset.theme=_t;var _z=Number(localStorage.getItem('cmcc_zoom'));if(_z>=0.8&&_z<=1.6){document.documentElement.style.fontSize=(16*_z)+'px';document.documentElement.style.setProperty('--ui-scale',String(_z));}}catch(_){}</script>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<a class="skip-link" href="#mainContent">跳到主内容</a>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+        </div>
+        <div>
+          <b>签到控制台</b>
+          <small>中国移动自动签到</small>
+        </div>
+      </div>
+    </div>
+    <nav aria-label="主导航">
+      <div class="nav-group">概览</div>
+      <button data-p="dash" class="on" aria-current="page" data-act="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>总览<span class="nav-badge" id="nb-dash"></span></button>
+      <button data-p="token" data-act="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 19 4m-3.5 0H19v3.5"/></svg>凭证与账号<span class="nav-badge" id="nb-token"></span></button>
+      <div class="nav-group">活动与工具</div>
+      <button data-p="bass" data-act="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>福建活动<span class="nav-badge" id="nb-bass"></span></button>
+      <button data-p="seckill" data-act="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M21 12h-3"/></svg>秒杀抢券<span class="nav-badge" id="nb-seckill"></span></button>
+      <button data-p="games" data-act="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m9 12 2 2 4-4"/></svg>拓展活动<span class="nav-badge" id="nb-games"></span></button>
+      <div class="nav-group">运维与配置</div>
+      <button data-p="sched" data-act="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>定时任务<span class="nav-badge" id="nb-sched"></span></button>
+      <button data-p="logs" data-act="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m5 0h5"/></svg>日志<span class="nav-badge" id="nb-logs"></span></button>
+      <button data-p="settings" data-act="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>设置<span class="nav-badge" id="nb-settings"></span></button>
+    </nav>
+    <div class="side-foot">
+      <span id="hsub">加载中…</span>
+      <span class="side-foot-sub">本地运行 · 数据仅存本机</span>
+      <button type="button" class="ver-badge" id="verBadge" hidden data-act="goto-about" title="查看版本与更新"></button>
+    </div>
+  </aside>
+  <main class="main" id="mainContent" tabindex="-1">
+    <div class="topbar">
+      <div class="title" id="pageTitle">签到控制台 / 总览</div>
+      <div class="actions">
+        <button type="button" class="pill pill-btn" id="taskPillTop" data-nobusy data-act="toggle-drawer" aria-expanded="false" aria-controls="logDrawer" title="点击展开/收起迷你实时日志"><span class="pill-dot"></span><span id="taskPillTxt">空闲</span></button>
+        <div class="popwrap">
+          <button type="button" class="btn sm" id="btnAppear" data-nobusy data-act="toggle-appear" aria-expanded="false" aria-controls="appearPop" title="切换主题与调整字号">外观 ▾</button>
+          <div class="popover" id="appearPop" role="region" aria-label="外观设置">
+            <div class="pop-sec">
+              <div class="pop-lbl"><span>界面主题</span></div>
+              <button type="button" class="btn sm w-full" id="btnTheme" data-nobusy data-act="toggle-theme" aria-label="切换主题">☀ 切换为浅色主题</button>
+            </div>
+            <div class="pop-sec">
+              <div class="pop-lbl"><span>字号缩放</span><span class="muted">等比重排</span></div>
+              <div class="seg">
+                <button type="button" class="btn sm" data-nobusy data-act="zoom" data-delta="-0.1" aria-label="缩小字号" title="缩小字号">A−</button>
+                <button type="button" class="btn sm" id="zoomVal" data-nobusy data-act="zoom-reset" aria-label="重置字号" title="点击重置字号为 100%">100%</button>
+                <button type="button" class="btn sm" data-nobusy data-act="zoom" data-delta="0.1" aria-label="放大字号" title="放大字号">A＋</button>
+              </div>
+            </div>
+            <!-- 手机端侧栏底部被隐藏，版本与更新入口改放这里，保证全端可达 -->
+            <div class="pop-sec">
+              <div class="pop-lbl"><span>版本与更新</span></div>
+              <button type="button" class="ver-badge w-full" id="verBadgePop" data-nobusy data-act="goto-about" title="查看版本与更新"></button>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn sm" data-act="refresh-status">刷新状态</button>
+        <button type="button" class="btn sm danger" data-nobusy id="btnStop" data-act="stop-task">停止</button>
+      </div>
+    </div>
+    <div class="content">
+      <div id="envBox"></div>
+      <div class="errbar" id="errBox" role="alert"></div>
+
+      <!-- 总览 -->
+      <div class="page on" id="p-dash">
+        <div class="phead">
+          <div><h2>总览</h2><div class="desc">每个号码的签到状态、本月收益与近 7 天记录</div></div>
+          <div class="ops">
+            <button type="button" class="btn pri" data-act="run-all" data-platform="all" title="全国和福建签到、签到页AI豆任务、AI豆苗养成记、每日饲料、大转盘、寻宝、拓展活动与消消乐">签到领福利</button>
+            <button type="button" class="btn" data-act="run-all" data-platform="qwhd">只跑全国签到</button>
+            <button type="button" class="btn" data-act="run-all" data-platform="bass" title="福建签到 + 领每日奖励 + 环闽寻宝（顺带投骰子、报加骰子任务）">只跑福建活动</button>
+            <button type="button" class="btn" data-act="voucher-run" title="按开放时间领领券中心未领的免费券；需先导入新鲜 HAR">领券中心</button>
+            <label class="chk" title="只查询状态，不签到、不领取、不消耗"><input type="checkbox" id="dashDry">只读检查</label>
+          </div>
+        </div>
+        <div id="todoBox"><div class="skel skel-todo"></div></div>
+        <div class="kpis" id="sumbar">
+          <div class="skel skel-kpi"></div><div class="skel skel-kpi"></div><div class="skel skel-kpi"></div>
+          <div class="skel skel-kpi"></div><div class="skel skel-kpi"></div><div class="skel skel-kpi"></div>
+        </div>
+        <div id="cards"></div>
+        <div class="panel">
+          <h3>到账台账 <span class="hint">真到手的流量和能直接用的话费券，领到就记</span><span class="hint ml-auto" id="awHint"></span></h3>
+          <div class="strip aw-strip" id="awSum"></div>
+          <div class="frow mt-12">
+            <label for="awAcct">号码</label><select class="inp inp-md" id="awAcct" data-change="aw-filter"></select>
+            <label for="awSource" class="auto">来源</label><select class="inp inp-md" id="awSource" data-change="aw-filter"></select>
+            <button type="button" class="btn sm ml-auto" id="awMoreBtn" data-nobusy data-act="toggle-aw-all">展开全部</button>
+          </div>
+          <div class="tablewrap" tabindex="0" role="region" aria-label="到账台账"><table class="runtab" id="awTab"></table></div>
+          <div class="scrollhint">← 表格可左右滑动，查看到手时间、来源与折合流量 →</div>
+          <details class="guide mt-10">
+            <summary>口径说明（哪些算到手、为什么不提供兑换链接）</summary>
+            只记<b>到手就能直接用</b>的：流量包按 1GB=1024MB 折算。要充值才生效的券（充值 9.9 折、满 30 减 5）、
+            要花钱买的券包（15 元购 10GB）、满减型手气红包<b>一律不进台账</b>，免得把没到手的东西算成到手。
+            数据来源是脚本领到东西那一刻写的流水，所以定时任务跑的也会出现在这里。
+            <br><b>兑换要短信验证码，只能你本人在手厅点</b>，所以这里不提供跳转链接，只记账。
+          </details>
+        </div>
+        <div class="panel">
+          <h3>运行记录 <span class="hint" id="effHint"></span></h3>
+          <div class="strip" id="effbar"></div>
+          <div class="tablewrap" tabindex="0" role="region" aria-label="运行记录"><table class="runtab" id="runtab"></table></div>
+          <div class="scrollhint">← 表格可左右滑动，查看时间、任务、耗时与结果 →</div>
+        </div>
+        <div class="panel" id="wipPanel">
+          <h3>开发中的功能 <span class="hint">脚本已写但接口还没跑通，跑通后这里直接放开</span></h3>
+          <div id="wipBox"></div>
+        </div>
+      </div>
+
+      <!-- 凭证与账号 -->
+      <div class="page" id="p-token">
+        <div class="phead"><div><h2>凭证与账号</h2><div class="desc">添加号码、导入抓包文件、查看凭证状态</div></div></div>
+        <div class="panel">
+          <h3>账号 <span class="hint">一个号码两张卡：全国签到 + 福建活动</span></h3>
+          <div id="acctBox"></div>
+          <div class="frow mt-12">
+            <button type="button" class="btn pri sm" data-nobusy data-act="open-new-account">新建账号</button>
+            <span class="muted">新建后导入一次抓包文件，凭证会自动填进去</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>导入抓包文件（HAR） <span class="hint">一份文件同时更新全国 / 福建 / 全球通凭证（抓到哪个更新哪个） · 秒杀等待期间也能导入</span></h3>
+          <details class="guide">
+            <summary>第一次用？点这里看抓包步骤</summary>
+            <ol>
+              <li>手机装抓包 App：<b>Stream</b>（iOS）或 <b>ProxyPin</b>（安卓 / iOS），按提示装好并信任它的证书。</li>
+              <li>打开抓包开关，再打开<b>中国移动 App → 我的 → 签到领流量</b>，让页面完整加载一次。</li>
+              <li>顺手打开一次<b>福建养成游戏</b>活动页，这样同一份文件里也有福建活动的凭证。</li>
+              <li>要更新<b>全球通</b>凭证，再打开一次全球通签到活动页，让 <code>leadeonLogin</code> 登录响应出现（脚本按其中的完整手机号归属）。</li>
+              <li>在抓包 App 里<b>导出 HAR</b>，用微信「文件传输助手」发到电脑。</li>
+              <li>回到这里点<b>「扫描并导入」</b>——微信接收目录会自动扫到，不用挪文件；也可以拖拽文件或点下方选择导入。</li>
+              <li>看下方报告里的<b>「✓ 实测登录成功」</b>那一行：显示导入了不等于票能用。</li>
+            </ol>
+            全国签到的票据通常存活约 30 分钟~2 小时，过期就要重抓一次；福建活动的凭证能撑 20 小时以上。
+          </details>
+          <div class="dropzone" id="harDrop" tabindex="0" role="button" aria-label="拖拽或点击选择 HAR 文件">
+            <input type="file" id="harFile" accept=".har,.json">
+            <div class="dz-title">拖拽 .har / .json 文件到这里，或点击选择文件</div>
+            <div class="dz-sub" id="harFileInfo">支持大文件直传并显示真实上传进度；凭证通过实测登录验证后才写入</div>
+            <div class="prog" id="harProg"><div class="prog-fill" id="harProgBar"></div></div>
+          </div>
+          <div class="frow">
+            <label for="harKey">归属核对</label>
+            <select class="inp inp-md" id="harKey" title="选择供核对的账号，服务器回显的号码必须匹配"></select>
+            <button type="button" class="btn pri sm" id="btnHarImport" data-nobusy data-act="import-har">导入所选文件</button>
+          </div>
+          <details class="guide" id="harPasteBox">
+            <summary>没法传文件？直接粘贴 HAR 内容（Docker / NAS / 手机浏览器适用）</summary>
+            <p class="hint">在抓包 App 里复制整份 HAR 的文本（以 <code>{"log"</code> 开头），粘贴到下面。与上传文件走同一套校验：必须能从响应里确认手机号归属并实测登录成功才会写入；只贴 JSESSIONID / Cookie 等零散字段无法验证归属，不会被接受。</p>
+            <textarea class="inp" id="harPaste" rows="6" spellcheck="false" autocomplete="off" aria-label="粘贴 HAR 文本" placeholder='{"log": {"entries": [ ... ]}}'></textarea>
+            <div class="frow"><button type="button" class="btn pri sm" data-nobusy data-act="import-har-paste">导入粘贴内容</button></div>
+          </details>
+          <div class="frow">
+            <span class="flbl">自动查找</span>
+            <button type="button" class="btn sm" data-nobusy data-act="har-scan">扫描并导入（项目 / 下载 / 微信）</button>
+            <button type="button" class="btn sm" data-nobusy data-act="har-scan" data-latest="1">只导入最新一份</button>
+          </div>
+          <div class="infobox is-hidden" id="harOut"></div>
+        </div>
+      </div>
+
+      <!-- 福建活动 -->
+      <div class="page" id="p-bass">
+        <div class="phead"><div><h2 title="cmcc_fj.py">福建活动</h2><div class="desc">养成游戏：签到、领阶段奖励、喂养、天天大抽奖、环闽寻宝、消消乐</div></div>
+          <div class="ops"><button type="button" class="btn sm" data-nobusy data-act="goto-settings" title="喂养时段、抽奖开关、推送等长期策略都在设置页">自动设置</button></div>
+        </div>
+        <div class="subtabs" id="bassTabs" role="tablist" aria-label="福建活动分组">
+          <button type="button" class="subtab on" role="tab" aria-selected="true" tabindex="0" data-bt="all" data-act="bass-tab">全部</button>
+          <button type="button" class="subtab" role="tab" aria-selected="false" tabindex="-1" data-bt="daily" data-act="bass-tab">每日与奖励<span class="tab-dot" id="bt-dot-daily"></span></button>
+          <button type="button" class="subtab" role="tab" aria-selected="false" tabindex="-1" data-bt="manual" data-act="bass-tab">手动执行</button>
+          <button type="button" class="subtab" role="tab" aria-selected="false" tabindex="-1" data-bt="play" data-act="bass-tab">抽奖与寻宝<span class="tab-dot" id="bt-dot-play"></span></button>
+          <button type="button" class="subtab" role="tab" aria-selected="false" tabindex="-1" data-bt="flowbank" data-act="bass-tab">流量银行</button>
+          <button type="button" class="subtab" role="tab" aria-selected="false" tabindex="-1" data-bt="xxl" data-act="bass-tab">消消乐<span class="tab-dot" id="bt-dot-xxl"></span></button>
+        </div>
+        <div class="panel" data-bass-group="play">
+          <h3>优惠专区抽奖 <span class="hint">共用福建活动凭证，刷任务 + 抽奖</span></h3>
+          <div class="frow">
+            <button type="button" class="btn pri" data-act="run-luck" data-mode="all">刷任务并抽奖</button>
+            <button type="button" class="btn" data-act="run-luck" data-mode="dry">只查状态</button>
+            <button type="button" class="btn" data-act="run-luck" data-mode="no_tasks">只抽不刷任务</button>
+          </div>
+          <div id="luckOutBox"></div>
+          <div id="luckBox"></div>
+        </div>
+        <div class="panel" data-bass-group="manual">
+          <h3>手动执行一次 <span class="hint">仅影响本次，日常请到「设置」调整自动策略</span></h3>
+          <div class="frow"><label for="bassRunKey">账号</label><select class="inp inp-md" id="bassRunKey" data-change="bass-fodder"></select></div>
+          <div class="frow"><span class="flbl">选项</span>
+            <label class="chk" title="只做下面勾选的写操作；不勾则会连带执行签到和领每日奖励"><input type="checkbox" id="bOnly" checked autocomplete="off">仅执行勾选</label>
+            <label class="chk"><input type="checkbox" id="bClaim" autocomplete="off">领阶段奖励</label>
+            <label class="chk"><input type="checkbox" id="bRoll" autocomplete="off">掷骰子 + 开箱</label>
+            <label class="chk" title="只查询，不领取、不消耗"><input type="checkbox" id="bDry" autocomplete="off">只读检查</label>
+          </div>
+          <details class="act-details bass-adv"><summary>高级选项（喂养 / 阶段 / 空报）</summary>
+            <div class="frow"><label for="bFeed">喂养次数</label><input class="inp inp-xs" id="bFeed" type="number" min="0" max="50" value="0" autocomplete="off">
+              <span class="muted">每轮耗 250 饲料</span>
+              <label class="chk" title="不用填轮数：按当前饲料算，喂到不足 250 为止"><input type="checkbox" id="bFeedAll" autocomplete="off" data-change="feed-all" data-prefix="b">喂到用完</label>
+              <span id="bFodder" class="muted tone-warn"></span></div>
+            <div class="frow"><span class="flbl">阶段喂满时</span>
+              <label class="chk"><input type="checkbox" id="bAuto" autocomplete="off" data-change="pick-stage" data-which="auto">领本阶奖品后继续喂</label>
+              <select class="inp inp-sm is-hidden" id="bPrize" autocomplete="off" title="每阶领奖都是随机开奖（含一阶）；六阶抽中后可换其他档位，换奖接口尚未抓到">
+                <option value="fee">领话费券</option>
+                <option value="flow">领流量包</option>
+                <option value="discount">领折扣券</option>
+              </select>
+              <label class="chk"><input type="checkbox" id="bCont" autocomplete="off" data-change="pick-stage" data-which="cont">放弃奖品直接升阶</label>
+              <span id="bStageHint" class="muted">都不勾：快喂满时会停手等你决定</span>
+            </div>
+            <div class="frow"><span class="flbl lbl-warn">伪造类</span>
+              <label class="chk"><input type="checkbox" id="bTasks" autocomplete="off">养成浏览任务（空报）</label>
+              <label class="chk"><input type="checkbox" id="bFb" autocomplete="off">流量银行任务（空报）</label>
+            </div>
+            <div class="warnbox">「空报」= 跳过真实浏览直接上报完成，属伪造行为记录。勾选后点执行会再弹一次确认。</div>
+
+          </details>
+          <div class="frow">
+            <button type="button" class="btn pri" data-act="run-bass">执行</button>
+            <button type="button" class="btn" data-act="run-bass-probe">只读探测全部接口</button>
+          </div>
+          <div id="bassBox"></div>
+        </div>
+        <div class="panel" data-bass-group="daily">
+          <h3>每日奖励 &amp; 福袋 <span class="hint">三档 150/250/350 饲料（间隔 60 分钟，6 点重置）</span></h3>
+          <div id="dailyBox"></div>
+        </div>
+        <div class="panel" data-bass-group="flowbank">
+          <h3>流量银行任务周期 <span class="hint">每周一次 / 每月一次，未到周期自动跳过</span></h3>
+          <div id="fbTasks"></div>
+        </div>
+        <div class="panel" data-bass-group="play">
+          <h3>环闽寻宝记 <span class="hint">投骰子走棋盘，到终点开藏宝阁</span></h3>
+          <div class="frow">
+            <button type="button" class="btn pri" data-act="run-xunbao" data-mode="all">投掉现有骰子</button>
+            <button type="button" class="btn" data-act="run-xunbao" data-mode="dry">只查进度</button>
+          </div>
+          <div id="xunbaoOutBox"></div>
+          <div id="xunbaoBox"></div>
+        </div>
+        <div class="panel" data-bass-group="xxl">
+          <h3 title="cmcc_xiaoxiaole.py">消消乐 <span class="hint">伪造通关成绩换抽奖机会，中奖靠服务端概率 · 共用福建活动凭证</span></h3>
+          <div class="frow"><label for="xxlFile">账号</label><select class="inp inp-md" id="xxlFile"></select></div>
+          <div class="frow"><span class="flbl">参数</span><span id="xxlParams">加载中…</span>
+            <button type="button" class="btn sm" data-nobusy data-act="goto-settings">去设置里改</button></div>
+          <div class="warnbox">关卡号每次自动读取真实进度（乱填会被判异常）；每天约 5 次可用，有全局频控，性质较重请自行决定使用。</div>
+          <div class="frow">
+            <button type="button" class="btn pri" data-act="run-xxl">开始执行</button>
+            <button type="button" class="btn" data-act="run-xxl-all" title="所有福建号并行跑，跑完顺手把寻宝骰子投掉（含「参与消消乐」换的骰子）">全部账号（并行）</button>
+            <button type="button" class="btn" data-act="xxl-query">只读查剩余次数</button>
+            <button type="button" class="btn" data-act="detect-level">探测当前关卡</button>
+          </div>
+          <div id="xxlBox"></div>
+          <div id="xxlCards" class="mt-14"></div>
+        </div>
+        <details class="guide" id="bassGuide">
+          <summary>使用说明</summary>
+            <p><b>凭证说明（与养成游戏共用，通常可持续 20 小时以上）</b><br>若提示凭证失效（401），在手机打开一次「优惠专区抽奖」页重新抓包导入 HAR 即可。</p>
+            <p><b>手动执行与阶段选项说明</b><br>这里的勾选只影响这一次手动执行，不会保存到长期策略；两个阶段选项<b>互斥</b>，都不勾时喂到「下次会打满」即停手等你决定；升阶则本阶奖品作废。</p>
+            <p><b>统计与领取机制说明</b><br>三档已交给「每日奖励」计划任务每小时自动领取（「定时任务」页可查），不用手动点。福袋每累计喂食 300 次触发一次；显示时间为脚本观测时刻。</p>
+            <p><b>周期推算规则说明</b><br>服务端只返回「已完成 / 未做」，这里按本地记录推算周期。周任务只在周一之后、月任务只在 1 号之后尝试，避免触发频控；进行中的任务会优先收尾。</p>
+            <p><b>骰子、加骰子任务与中奖记账说明</b><br>骰子当天不用就作废，到达第 29 格会自动开宝箱。「参与天天大转盘 / 一起消消乐」任务会在真跑过对应活动后上报；好友助力不会代报。中奖记进「总览 → 到账台账」。</p>
+        </details>
+      </div>
+
+      <!-- 秒杀抢券 -->
+      <div class="page" id="p-seckill">
+        <div class="phead"><div><h2 title="cmcc_seckill.py">秒杀抢券</h2><div class="desc">签到有礼「每周秒杀」：每天 12:00 抢 1 元话费券，库存通常只有 1 份</div></div></div>
+        <div class="panel">
+          <h3>实时准备状态 <span class="hint">全国签到后自动更新，剩余时间实时倒计时</span></h3>
+          <div class="status-card">
+            <div class="frow"><span class="flbl">会话就绪</span><span id="skSess">加载中…</span></div>
+          </div>
+          <div class="frow"><label for="skFile">账号</label><select class="inp inp-md" id="skFile"></select></div>
+          <div class="frow"><span class="flbl">开抢时刻</span><span id="skAtShow">加载中…</span>
+            <button type="button" class="btn sm" data-nobusy data-act="goto-settings">去设置里改</button></div>
+          <div class="warnbox is-hidden" id="skWindow"></div>
+          <div class="frow">
+            <button type="button" class="btn pri" data-act="run-seckill">等到点自动抢</button>
+            <button type="button" class="btn" data-act="seckill-query">只读查场次</button>
+            <button type="button" class="btn" data-act="seckill-once">立即试一次（验证）</button>
+          </div>
+          <div id="skBox"></div>
+          <details class="guide">
+            <summary>抢券流程、会话 2 小时寿命与重试机制说明</summary>
+            <ul>
+              <li><b>抢券流程</b>：校服务器时间 → 拉场次 → 查当日资格 → 提前 0.4 秒出手抢券，被拒后每 2 秒核对库存直到终态或达到上限。</li>
+              <li><b>活动会话（2 小时寿命）</b>：每次全国签到成功会建立会话，实测仅凭会话即可抢券，但准时 120 分钟失效；因此由晨间一站式任务（11:40）在同一张票据内依次完成签到、会话刷新，并等到 11:59:50 出手秒杀。</li>
+              <li><b>断票热恢复</b>：等待期间若会话未就绪，脚本会每 15 秒重读配置；期间重新导入 HAR 会自动接上，无需重启。</li>
+            </ul>
+          </details>
+        </div>
+      </div>
+
+      <!-- 拓展活动 -->
+      <div class="page" id="p-games">
+        <div class="phead"><div><h2 title="cmcc_extra.py">拓展活动</h2><div class="desc">周六游戏中心 / 追剧领福利 / 玩游戏抽话费，三合一</div></div></div>
+        <div class="panel">
+          <h3>执行拓展活动</h3>
+          <div class="frow"><label for="gmFile">账号</label><select class="inp inp-md" id="gmFile"></select></div>
+          <div class="frow">
+            <button type="button" class="btn pri" data-act="run-games" data-mode="all">打卡+任务+抽奖</button>
+            <button type="button" class="btn" data-act="run-games" data-mode="dry">只查状态</button>
+            <button type="button" class="btn" data-act="run-games" data-mode="tasks">顺带做 AI豆任务</button>
+          </div>
+          <div class="warnbox">拓展活动依赖全国签到<b>有效票据</b>（通常存活 30~46 分钟），票据过期后三个都会跑不通。</div>
+          <div id="gmBox"></div>
+          <details class="guide">
+            <summary>三个活动的消耗窗口与计划任务时间说明</summary>
+            <ul>
+              <li><b>周六游戏中心</b>：游戏币全周可抽，10 币/次（余额按 31 天周期清零）。</li>
+              <li><b>追剧领福利</b>：抽奖次数只在<b>周日</b>开放（其余时间只打卡、做视频任务攒次数）。</li>
+              <li><b>全民掼蛋挑战赛</b>：每周一刷新任务，可用抽奖机会自动抽完。</li>
+            </ul>
+            拓展活动已并入晨间一站式计划任务 <code>MobileMorning</code>（默认每天 <b>11:40</b> 自动跑一轮），非抽奖窗口只报余额不消耗。
+          </details>
+        </div>
+      </div>
+
+      <!-- 定时任务 -->
+      <div class="page" id="p-sched">
+        <div class="phead"><div><h2>定时任务</h2><div class="desc">Windows 任务计划：看真实状态、改时间、一键配置；失败可直接点开日志</div></div></div>
+        <div class="panel">
+          <h3>Windows 计划任务</h3>
+          <div class="frow"><span class="flbl">整套配置</span>
+            <button type="button" class="btn pri" data-act="apply-all-sched">一键配置全部（推荐方案）</button>
+            <button type="button" class="btn sm danger" data-act="unreg-all-sched">全部注销</button>
+            <button type="button" class="btn sm" data-nobusy data-act="refresh-sched">刷新状态</button>
+          </div>
+          <div class="scrollhint">← 表格可左右滑动，查看状态、下次运行与操作 →</div>
+          <div id="schedBox"></div>
+          <details class="guide">
+            <summary>推荐时刻表设计原理与各循环任务说明</summary>
+            推荐方案共 3 个计划任务：晨间一站式 <b>11:40</b>（MobileMorning） · 每日奖励每小时（MobileDailyReward） · 邮箱收 HAR 每 10 分钟（MobileMailWatch）。<br>
+            晨间一站式把「签到 → 消消乐 → 拓展 → 豆苗 → 领券 → 秒杀」放在同一张票据里连续跑完（脚本内部等到 11:59:50 出手），所以每天 11:30~11:40 抓一次包发邮箱即可。<br>
+            每日奖励按小时跑，是因为 BASS 三档奖励间隔 60 分钟；<b>日志</b>按钮直接打开对应 <code>logs\</code> 文件。
+          </details>
+        </div>
+      </div>
+
+      <!-- 设置 -->
+      <div class="page" id="p-settings">
+        <div class="phead"><div><h2>设置</h2><div class="desc">设置一次、长期生效（秒杀等待期间也可随时修改并保存）</div></div></div>
+        <div class="panel" id="panelSetPush">
+          <h3>推送设置 <span class="hint">优先级：环境变量 &gt; 这里 &gt; 单账号配置</span><span class="dirty-pill" id="sDirty">有未保存的修改</span></h3>
+          <div class="frow"><label for="sBark">Bark</label>
+            <input type="password" class="inp inp-lg" id="sBark" placeholder="https://api.day.app/你的key">
+            <span class="muted">iOS 推送地址</span></div>
+          <div class="frow"><label for="sSendkey">Server酱</label>
+            <input type="password" class="inp inp-lg" id="sSendkey" placeholder="SCTxxxxxxxxxxxxxxxx">
+            <span class="muted">SendKey，只含字母和数字</span></div>
+          <div class="frow"><label for="sPushplus">PushPlus</label>
+            <input type="password" class="inp inp-lg" id="sPushplus" placeholder="32 位十六进制令牌">
+            <span class="muted">微信 / 邮箱推送</span></div>
+          <div class="frow"><button type="button" class="btn pri" data-nobusy data-act="save-settings">保存</button>
+            <button type="button" class="btn" data-nobusy data-act="act-simple" data-action="notify_test">发一条测试</button>
+            <button type="button" class="btn" data-nobusy data-act="act-simple" data-action="notify_report">推送今日战报</button>
+            <span class="muted" id="sMeta">加载中…</span></div>
+          <details class="guide">
+            <summary>推送规则与战报说明</summary>
+            留空保存 = 清除对应渠道；三种渠道可同时填写并同时收到通知。PushPlus Token 在 pushplus.plus 官网「我的令牌」查看（32 位字符）。每天全量任务顺利跑完会自动发一次「今日战报」。
+          </details>
+        </div>
+        <div class="panel" id="panelSetMail">
+          <h3>邮箱收 HAR <span class="hint">凭证过期时手机发邮件，程序每 10 分钟自动查收并导入</span><span class="dirty-pill" id="mDirty">有未保存的修改</span></h3>
+          <div class="frow"><label class="chk"><input type="checkbox" id="mEnabled">启用邮箱收件</label>
+            <label for="mUser" class="auto">邮箱</label><input class="inp inp-md" id="mUser" placeholder="you@qq.com">
+            <label for="mPass" class="auto">应用专用密码</label><input class="inp inp-md" id="mPass" type="password" placeholder="16 位授权码"></div>
+          <div class="frow"><label for="mProvider">邮箱类型</label>
+            <select class="inp inp-md" id="mProvider" data-change="mail-provider">
+              <option value="qq">QQ邮箱（推荐）</option><option value="139">139邮箱</option><option value="163">163邮箱</option><option value="gmail">Gmail（不推荐，需 OAuth2）</option>
+            </select>
+            <label for="mHost" class="auto">IMAP</label>
+            <input class="inp inp-md" id="mHost" value="imap.qq.com">
+            <label for="mPort" class="auto">端口</label><input class="inp inp-xs" id="mPort" type="number" value="993">
+            <label for="mKeyword" class="auto">标题含</label><input class="inp inp-sm" id="mKeyword" value="HAR"></div>
+          <div class="frow"><label for="mSender">允许的发件人</label>
+            <input class="inp inp-lg" id="mSender" placeholder="你的手机号邮箱，留空=不限制">
+            <span class="muted">只认这个地址发来的 HAR</span></div>
+          <div class="frow"><button type="button" class="btn pri" data-nobusy data-act="save-mail">保存邮箱设置</button>
+            <button type="button" class="btn" data-nobusy data-act="act-simple" data-action="mail_test">测试连接</button>
+            <span class="muted" id="mMeta">加载中…</span></div>
+          <details class="guide">
+            <summary>触发条件与安全白名单说明</summary>
+            只有<b>凭证失效且今天任务没做完</b>时才查邮箱；没过期或今天已做完，一次都不会连邮箱服务器。只处理白名单发件人邮件中的 <b>.har</b> 附件。
+          </details>
+        </div>
+        <div class="panel" id="panelSetPolicy">
+          <h3>自动策略 <span class="hint">保存一次，定时任务每天照此执行</span><span class="dirty-pill" id="pDirty">有未保存的修改</span></h3>
+          <div class="frow"><label for="pFeed">每天自动喂养</label>
+            <input class="inp inp-xs" id="pFeed" type="number" min="0" max="50" value="0">
+            <span class="muted">轮（每轮 250 饲料，0 = 不喂）</span>
+            <label class="chk" title="轮数按当天饲料自动算，喂到不足 250 为止，不用填数字"><input type="checkbox" id="pFeedAll" data-change="feed-all" data-prefix="p">喂到饲料用完</label>
+            <label for="pFeedHour" class="auto">在</label>
+            <input class="inp inp-xs" id="pFeedHour" type="number" min="0" max="23" value="12">
+            <span class="muted">点之后（三档领齐即喂）</span></div>
+          <div class="frow"><label for="pFull">阶段喂满时</label>
+            <select class="inp inp-md" id="pFull">
+              <option value="stop">停手，等我自己决定</option>
+              <option value="claim">领本阶奖品后继续喂</option>
+              <option value="continue">放弃本阶奖品，直接升阶</option>
+            </select>
+            <label for="pPrize" class="auto" title="每阶领奖都是随机开奖（含一阶），这里选什么都不会影响结果；六阶抽中后可在 App 换其他档位，换奖接口尚未抓到">领奖档位（当前无效）</label>
+            <select class="inp inp-sm" id="pPrize">
+              <option value="fee">话费券</option>
+              <option value="flow">流量包</option>
+              <option value="discount">折扣券</option>
+            </select></div>
+          <div class="frow"><span class="flbl">天天大转盘</span>
+            <label class="chk" title="福建移动「优惠专区 · 天天大转盘」每天有免费次数，当天不用就清零"><input type="checkbox" id="pLuck">自动把免费次数抽完</label>
+            <label class="chk" title="四个加次数任务，实测能把次数从 0 换到 2；带链接的会先打开一次页面再上报"><input type="checkbox" id="pLuckTasks">顺手做加次数任务</label>
+            <label class="chk" title="环闽寻宝记：骰子当天不用就作废，顺带投掉"><input type="checkbox" id="pXunbao">自动投掉寻宝骰子</label>
+          </div>
+          <div class="frow"><span class="flbl lbl-warn">伪造类</span>
+            <label class="chk"><input type="checkbox" id="pTasks">养成浏览任务（空报）</label>
+            <label class="chk"><input type="checkbox" id="pFb">流量银行任务（空报）</label>
+            <label class="chk" title="券来世界（App 首页访问活动）：每天一次 500 饲料。脚本会先打开一次页面再上报完成"><input type="checkbox" id="pCouponWorld">券来世界访问（+500 饲料）</label>
+          </div>
+          <div class="frow"><span class="flbl">消消乐</span>
+            <label class="chk" title="先做浏览类金币任务，再把金币按 200/点换成体力，避免没体力卡关"><input type="checkbox" id="sTasks">自动做金币任务并换体力</label>
+            <label for="sStar" class="auto">星级</label><input class="inp inp-xs" id="sStar" type="number" min="0" max="3" value="3">
+            <label for="sTimes" class="auto">局数</label><input class="inp inp-xs" id="sTimes" type="number" min="1" max="20" value="5">
+            <label for="sGap" class="auto">间隔秒</label><input class="inp inp-xs" id="sGap" type="number" min="5" max="120" value="12">
+            <span class="muted">关卡自动读取真实进度</span></div>
+          <div class="frow"><span class="flbl">秒杀抢券</span>
+            <label for="sAt" class="auto">开抢时刻</label><input class="inp inp-sm" id="sAt" value="11:59:50">
+            <span class="muted">留空则按服务端场次自动选；填的时刻是「今天」的</span></div>
+          <div class="frow"><button type="button" class="btn pri" data-nobusy data-act="save-policy">保存策略</button>
+            <span class="muted" id="pMeta">加载中…</span></div>
+          <details class="guide">
+            <summary>自动喂养等待规则说明</summary>
+            每天自动喂养会等三档饲料（150/250/350）<b>全部领齐后</b>，在设定小时之后那一轮一次性喂完，一天最多喂一次；伪造类默认关闭，改完即时生效无需重启服务。
+          </details>
+        </div>
+        <div class="panel" id="panelSetAbout">
+          <h3>关于 <span class="hint">版本与更新</span></h3>
+          <div class="frow"><span class="flbl">当前版本</span>
+            <span class="inp inp-sm ver-pill" id="aboutVer">—</span>
+            <button type="button" class="btn" data-nobusy data-act="check-update">检查更新</button>
+            <span class="muted" id="aboutUpdate">点「检查更新」查询 GitHub 最新版本</span></div>
+          <div class="frow"><label class="chk"><input type="checkbox" id="aboutAuto" checked data-change="auto-update">启动时自动检查更新</label>
+            <button type="button" class="btn is-hidden" data-nobusy id="btnSkipUpdate" data-act="skip-update">以后不再提醒此版本</button></div>
+          <details class="guide">
+            <summary>更新检测说明</summary>
+            程序启动 5 秒后会静默读取 GitHub Releases 的最新版本与当前版本对比，发现新版本才在左侧栏点亮「↑」提示；无更新或检测失败都不会打扰你。国内网络访问 GitHub 可能超时，检测失败不影响正常使用；也可直接前往项目 Releases 页面手动下载新版。
+          </details>
+        </div>
+      </div>
+
+      <!-- 日志 -->
+      <div class="page" id="p-logs">
+        <div class="phead"><div><h2>日志</h2><div class="desc">本控制台发起的运行，实时输出；重启后保留最近 4000 行（计划任务日志在「定时任务」页查看）</div></div>
+          <div class="ops">
+            <button type="button" class="btn sm" data-nobusy data-act="copy-logs">复制日志</button>
+            <button type="button" class="btn sm" data-nobusy data-act="clear-console">清屏</button>
+          </div>
+        </div>
+        <div class="panel panel-tight">
+          <div class="logbar">
+            <input class="inp" id="logFilter" aria-label="按关键字过滤日志" placeholder="关键字过滤（如 失败 / 号码尾号 / 秒杀）" data-input="log-filter">
+            <button type="button" class="btn sm flt on" data-nobusy data-lvl="all" data-act="log-level">全部</button>
+            <button type="button" class="btn sm flt" data-nobusy data-lvl="err" data-act="log-level">只看错误</button>
+            <button type="button" class="btn sm flt" data-nobusy data-lvl="ok" data-act="log-level">只看成功</button>
+            <span class="muted ml-auto" id="logCount"></span>
+          </div>
+          <div class="consolewrap">
+            <div class="console" id="console" role="log" aria-label="运行日志"></div>
+            <button type="button" class="btn sm pri log-jump" id="logJump" data-nobusy data-act="scroll-logs-bottom">↓ 回到底部</button>
+          </div>
+          <div id="consoleEmpty" class="muted mt-10">还没有本控制台发起的运行记录。
+            在任一页点执行后，输出会实时出现在这里；定时任务自己跑的输出在
+            <a href="#sched" data-act="nav-to" data-p="sched">定时任务</a> 页每行的「日志」按钮里。</div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- 底部可折叠迷你实时日志抽屉 -->
+<div class="log-drawer" id="logDrawer" role="region" aria-label="实时日志抽屉">
+  <div class="ld-head">
+    <b id="ldTitle">实时日志（最近 10 行）</b>
+    <div class="ld-ops">
+      <button type="button" class="btn sm" data-nobusy data-act="nav-drawer-logs">完整日志</button>
+      <button type="button" class="btn sm" data-nobusy data-act="toggle-drawer" data-force="0">收起</button>
+    </div>
+  </div>
+  <div class="ld-body" id="ldBody"><div>（暂无输出）</div></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="box">
+    <div class="bh"><span id="mTitle">详情</span>
+      <button type="button" class="btn sm x" data-nobusy data-act="close-modal">关闭</button></div>
+    <!-- 弹层内错误槽：位于 .bb 顶部，校验失败时错误条不再被遮罩挡在 #errBox 后面。
+         它必须和 #mBody 分开，否则 openModal 的 setHtml('mBody') 会把它一起清掉 -->
+    <div class="bb">
+      <div class="errbar" id="mErr" role="alert"></div>
+      <div id="mBody"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal cfm" id="cfmModal" role="alertdialog" aria-modal="true" aria-labelledby="cfmTitle">
+  <div class="box">
+    <div class="bh"><span id="cfmTitle">确认操作</span></div>
+    <div class="bb">
+      <div class="cfm-msg" id="cfmMsg"></div>
+      <div class="cfm-ops">
+        <button type="button" class="btn" id="cfmCancel" data-nobusy>取消</button>
+        <button type="button" class="btn pri" id="cfmOk" data-nobusy>确定</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

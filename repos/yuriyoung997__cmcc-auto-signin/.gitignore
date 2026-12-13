@@ -1,0 +1,77 @@
+# ---------------------------------------------------------------- 真实凭证
+# 所有含手机号 / token / JWT / Bearer 的文件一律不入库
+configs/
+configs_fj/
+config_fj.json
+config.json
+.cmcc_jwt_cache*.json
+.cmcc_seed_state*.json
+.cmcc_ticket_cache*.json
+
+# 运行时状态与日志（含账号尾号、领奖记录）
+gui_data/
+logs/
+*.log
+
+# 抓包文件（含完整票据与手机号）
+*.har
+
+# 策略包签名私钥（tools/strategy_pack.py keygen 默认放在仓库外，这里再兜一层）
+*.pem
+*.key
+
+# Docker 部署用的 token secret（只在本机生成，绝不入库）
+secrets/
+
+# ---------------------------------------------------------------- 构建产物
+build/
+dist/
+node_modules/
+__pycache__/
+*.pyc
+*.pyd
+
+# 调试用的临时 spec（正式 spec 需要入库）
+签到调试.spec
+
+# 打包好的可执行文件（用 build_exe.bat 现场构建）
+*.exe
+
+# 本地工具状态
+.claude/
+.workbuddy/
+.qwen/
+.vscode/
+.idea/
+.venv/
+venv/
+_archive/
+incoming_har/
+*.lnk
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 临时诊断脚本（一次性排查用，不入库）
+# 例外：probe_fj.py（控制台「只读探测」按钮直接调用它）是正式功能，
+# 必须入库，否则新克隆的机器上按钮一点就报错
+probe_*.py
+!probe_fj.py
+!probe_coupon_life.py
+
+# exe 旧版备份
+*.exe.bak-*
+*.exe.old
+har_analysis/
+
+# APK 逆向工作区（官方安装包 + 解包产物，体积大且含设备/账号相关配置，绝不入库）
+*.apk
+_reverse/
+out[0-9]/
+# 反编译产物索引（1.5MB 的类名/域名/深链表，可由 playbook 重新生成；结论文档仍入库）
+docs/reverse/data/
+
+# 逆向分析报告只留本地，不入库
+docs/reverse/

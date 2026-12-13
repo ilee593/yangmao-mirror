@@ -1,0 +1,6 @@
+requests>=2.28.0
+
+# pycryptodome 可选。
+# 装不上（Failed building wheel for pycryptodome）直接跳过即可，
+# 脚本会自动使用同目录的 purecrypto.py（纯 Python，零依赖）。
+# pycryptodome>=3.17.0

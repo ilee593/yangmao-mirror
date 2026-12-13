@@ -1,0 +1,7 @@
+# 开发与 CI 用依赖：pytest 跑单测，PyYAML 供 tests/test_release_workflows.py 解析 release.yml，
+# ruff 与 CI 的 lint 作业一致，pytest-cov 本地看覆盖率（python -m pytest --cov=. --cov-report=term-missing）。
+-r requirements.txt
+pytest
+pyyaml
+ruff
+pytest-cov

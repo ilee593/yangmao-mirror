@@ -1,0 +1,15 @@
+requests>=2.28.0
+pycryptodome>=3.20.0
+
+# App 原生会话续期（cmcc_session.py）。AES-CBC 自产签名头与 qen=2 密文。
+# 注意：client.app.coc.10086.cn 需要 TLS legacy renegotiation，
+# 仅 Python 3.12+ / OpenSSL 3.2+ 提供 ssl.OP_LEGACY_SERVER_CONNECT，
+# 3.11 及以下跑 --app-keepalive 会 SSLError。
+cryptography>=41.0.0
+
+# 桌面窗口（pywebview）。只在打包桌面版时需要，签到脚本本身不依赖它。
+# 用环境标记按平台装：Windows 由 build_exe.bat 单独安装，Linux 无头环境不装
+# （缺 WebKitGTK 会装不上/import 失败，CI 也跳过桌面入口自检）。
+# macOS 走 Cocoa/WKWebView，pywebview 自身会带上 pyobjc-* 依赖；
+# 这里只显式声明 pywebview，避免在 Windows 上多装用不到的包。
+pywebview>=4.0; sys_platform == "darwin"

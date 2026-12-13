@@ -1,0 +1,52 @@
+# 电信等级会员权益兑换本地配置
+# 复制为 config.yaml 后填写；config.yaml 已在 .gitignore 中，不要提交
+
+accounts:
+  - name: "主号"
+    phone: "13800000000"
+    password: "your_service_password"
+    android_id: "0123456789abcdef"
+
+  # - name: "小号"
+  #   phone: "13900000000"
+  #   password: "your_service_password"
+  #   android_id: "fedcba9876543210"
+
+rights:
+  # 默认领取标题包含“话费”的唯一权益
+  keyword: "话费"
+  # 如果标题变化或匹配到多个，填权益列表里的 activityId 精确指定
+  id: ""
+
+  # 北京时间开抢点；脚本会在该时间前自动登录、拿 Sign
+  hour: 0
+  minute: 0
+  window_seconds: 60
+  advance_ms: -300
+  login_lead_seconds: 120
+  sign_lead_seconds: 15
+
+  # 多账号并发和每号兑换请求上限
+  max_workers: 6
+  max_attempts: 30
+
+  # 实测发现领取字段名与默认不同时再填
+  claim_state_key: ""
+
+# 状态目录；留空默认脚本旁 state/，青龙默认 /ql/data/telecom_rights
+state_dir: ""
+
+notify:
+  # 与仓库其它项目共用 BARK_URL / BARK_KEY
+  bark_url: ""
+  bark_key: ""
+  bark_server: "https://api.day.app"
+  bark_group: "电信等级权益"
+  bark_sound: ""
+  bark_icon: ""
+  bark_level: ""
+
+pushplus:
+  token: ""
+  topic: ""
+

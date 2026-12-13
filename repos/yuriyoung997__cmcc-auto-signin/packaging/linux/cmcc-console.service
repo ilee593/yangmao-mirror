@@ -1,0 +1,27 @@
+# 中国移动自动签到 · Web 控制台（systemd 用户服务示例）
+#
+# 安装：
+#   mkdir -p ~/.config/systemd/user
+#   cp cmcc-console.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now cmcc-console.service
+#
+# 路径按实际解压位置修改（默认示例：~/.local/opt/cmcc-console）。
+# 只监听 127.0.0.1；远程访问用 SSH 端口转发，不要把端口暴露到公网。
+[Unit]
+Description=中国移动自动签到 · Web 控制台
+Documentation=file://%h/.local/opt/cmcc-console/README-LINUX.md
+# 用户级服务随登录会话启动；希望开机即用（无人在线也运行）执行：
+#   loginctl enable-linger "$USER"
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/opt/cmcc-console
+ExecStart=%h/.local/opt/cmcc-console/cmcc-console --port 8765
+Restart=on-failure
+RestartSec=5
+# 状态默认写到 XDG 数据目录（~/.local/share/中国移动自动签到），安装目录可只读。
+
+[Install]
+WantedBy=default.target
