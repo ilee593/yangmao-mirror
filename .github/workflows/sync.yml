@@ -1,0 +1,71 @@
+name: sync
+
+on:
+  schedule:
+    # 每 4 小时一次（UTC），北京时间 00/04/08/12/16/20 点
+    - cron: "0 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yangmao-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout mirror branch
+        uses: actions/checkout@v4
+        with:
+          ref: mirror
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Sync upstream
+        env:
+          GH_STAR_LIST_TOKEN: ${{ secrets.SYNC_PAT }}
+        run: python scripts/sync.py
+
+      - name: Commit and push to mirror
+        run: |
+          set -e
+          git config user.name "yangmao-mirror-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "sync $(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M') CST"
+            if ! git push origin HEAD:mirror; then
+              touch /tmp/yangmao_push_failed
+              exit 1
+            fi
+          else
+            # GitHub disables scheduled workflows after 60 days without commits.
+            # Keep the repository alive with a weekly empty commit.
+            LAST=$(git log -1 --format=%ct)
+            NOW=$(date +%s)
+            if [ $((NOW - LAST)) -gt 518400 ]; then
+              git commit --allow-empty -m "chore: keepalive $(date -u +%F)"
+              if ! git push origin HEAD:mirror; then
+                touch /tmp/yangmao_push_failed
+                exit 1
+              fi
+            fi
+          fi
+
+      - name: Notify Telegram
+        if: always()
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: python scripts/notify.py
