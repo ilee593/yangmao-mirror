@@ -4,7 +4,7 @@
 Notification policy:
   * always when something changed
   * always when a repo failed
-  * once a day (the 00:00 UTC run, i.e. 08:00 Beijing) as a status report
+  * once a day (the first run of each UTC day) as a status report
   * silent otherwise
 """
 
@@ -15,7 +15,9 @@ import urllib.request
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SUMMARY = os.path.join(ROOT, "_state", "summary.json")
+STATE_DIR = os.path.join(ROOT, "_state")
+SUMMARY = os.path.join(STATE_DIR, "summary.json")
+LAST_NOTIFY = os.path.join(STATE_DIR, "last_notify.txt")
 PUSH_FAILED = "/tmp/yangmao_push_failed"
 
 STATUS_ICON = {"ok": "✅", "gone": "⚠️", "error": "❌"}
@@ -40,7 +42,7 @@ def send(token, chat, text):
         print("----- preview -----")
         print(text)
         print("----- end (%d chars) -----" % len(text))
-        return
+        return True
     payload = urllib.parse.urlencode(
         {
             "chat_id": chat,
@@ -59,10 +61,12 @@ def send(token, chat, text):
             body = json.loads(response.read().decode("utf-8"))
             if body.get("ok"):
                 print("telegram: sent message_id=%s" % body.get("result", {}).get("message_id"))
-            else:
-                print("telegram: rejected: %s" % body.get("description"))
+                return True
+            print("telegram: rejected: %s" % body.get("description"))
+            return False
     except Exception as exc:  # noqa: BLE001 - notification must never fail the job
         print("telegram: error: %s" % exc)
+        return False
 
 
 def repo_block(item, show_change):
@@ -101,7 +105,14 @@ def main():
     with open(SUMMARY, encoding="utf-8") as fh:
         summary = json.load(fh)
 
-    daily = datetime.now(timezone.utc).hour <= 1
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    last_notify = ""
+    try:
+        with open(LAST_NOTIFY, encoding="utf-8") as fh:
+            last_notify = fh.read().strip()
+    except OSError:
+        pass
+    daily = last_notify != today
     changed = bool(summary.get("changed"))
     failures = summary.get("failures") or []
     push_failed = os.path.exists(PUSH_FAILED)
@@ -172,7 +183,13 @@ def main():
 
     lines += ["", '🔗 <a href="%s">打开仓库</a>' % esc(summary.get("repo_url", ""))]
 
-    send(token, chat, "\n".join(lines))
+    if send(token, chat, "\n".join(lines)):
+        try:
+            os.makedirs(STATE_DIR, exist_ok=True)
+            with open(LAST_NOTIFY, "w", encoding="utf-8") as fh:
+                fh.write(today + "\n")
+        except OSError as exc:  # noqa: BLE001
+            print("telegram: state write failed: %s" % exc)
 
 
 if __name__ == "__main__":

@@ -69,3 +69,14 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
         run: python scripts/notify.py
+
+      - name: Persist notify state
+        if: always()
+        run: |
+          if [ -f _state/last_notify.txt ]; then
+            git add _state/last_notify.txt
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: notify state $(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M') CST"
+              git push origin HEAD:mirror || true
+            fi
+          fi
