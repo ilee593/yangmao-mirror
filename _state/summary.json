@@ -1,11 +1,11 @@
 {
-  "time": "2026-12-14 16:56",
-  "date": "2026-12-14",
+  "time": "2026-12-15 10:30",
+  "date": "2026-12-15",
   "repo_url": "https://github.com/ilee593/yangmao-mirror/tree/mirror",
-  "total_added": 0,
-  "total_updated": 0,
-  "total_deleted": 0,
-  "changed": false,
+  "total_added": 1,
+  "total_updated": 1,
+  "total_deleted": 2,
+  "changed": true,
   "repos": [
     {
       "repo": "yuriyoung997/cmcc-auto-signin",
@@ -83,13 +83,13 @@
       "repo": "lcmovie/YYB-GO-Script-i",
       "status": "ok",
       "branch": "main",
-      "added": 0,
-      "updated": 0,
-      "deleted": 0,
-      "files": 48,
+      "added": 1,
+      "updated": 1,
+      "deleted": 2,
+      "files": 47,
       "error": "",
-      "upstream_at": "2026-12-12 15:19",
-      "upstream_sha": "d4fe90a"
+      "upstream_at": "2026-12-14 23:50",
+      "upstream_sha": "9177026"
     }
   ],
   "skipped": [
@@ -105,5 +105,14 @@
     }
   ],
   "failures": [],
-  "deleted": []
+  "deleted": [
+    {
+      "repo": "lcmovie/YYB-GO-Script-i",
+      "path": "wx-script/miqd.py"
+    },
+    {
+      "repo": "lcmovie/YYB-GO-Script-i",
+      "path": "wx-script/yxqd.py"
+    }
+  ]
 }

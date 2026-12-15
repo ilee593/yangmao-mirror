@@ -46,7 +46,7 @@ ql repo "https://github.com/lcmovie/YYB-GO-Script-i.git" "^(wx-script|idp-script
 | 君品荟签到 | [`jph.js`](wx-script/jph.js) |
 | 微信支付提现笔笔省 | [`txbbs.py`](wx-script/txbbs.py) |
 | 习酒花园 | [`xjhy.py`](wx-script/xjhy.py) |
-| 小米社区签到 | [`miqd.py`](wx-script/miqd.py) |
+| 小米社区任务 | [`xiaomi.py`](wx-script/xiaomi.py) |
 | 中通快递 | [`ztkd.py`](wx-script/ztkd.py) |
 | 平安i动签到 | [`paid.js`](wx-script/paid.js) |
 | 长虹智慧家 | [`chzhjj.py`](wx-script/chzhjj.py) |
@@ -75,7 +75,6 @@ ql repo "https://github.com/lcmovie/YYB-GO-Script-i.git" "^(wx-script|idp-script
 | 铛铛一下 | [`DDYX.py`](wx-script/DDYX.py) |
 | 海信爱家 | [`hxaj.js`](wx-script/hxaj.js) |
 | 囤囤熊 | [`ttx.py`](wx-script/ttx.py) |
-| 元享签到换好礼 | [`yxqd.py`](wx-script/yxqd.py) |
 | 交个朋友签到 | [`jgpy.js`](wx-script/jgpy.js) |
 | 绿蜜蜂签到 | [`lmf.py`](wx-script/lmf.py) |
 
