@@ -7,7 +7,7 @@ cron: 0 8 * * *
 new Env('顺丰速运日常任务');
 
 相对 v1.3：
-  - 保留 APP / 新签到 / 小程序签到、积分任务 list/finish/fetch、生活特权领券
+  - 保留新签到 / 签到有礼（APP/微信渠道）、积分任务 list/finish/fetch、生活特权领券
   - 增加社区仍有效的 超值福利签到；丰蜜 / 会员日仅在接口仍开放时执行，结束或无资格则跳过
   - 登录只用 sfsyUrl / session cookie（抓积分页）；内地 APP 是短信验证码，没有手机号+密码
   - 日志带 emoji；配置了 BARK_URL / BARK_KEY 时推送 Bark 摘要
@@ -16,6 +16,11 @@ new Env('顺丰速运日常任务');
   SFSY_ACCOUNTS  JSON 数组（推荐，name 即备注）
   或 sfsyUrl / SFSY_URL / SFSY_COOKIE（& 或换行分隔；值末尾 #备注）
   或平行变量 SFSY_NAME（与上面按下标对齐）
+
+自动刷新（可选）：
+  YYB_GO  青龙里已有 http://yyb地址@openid#备注（多账号换行）；备注与顺丰账号 name 同名时，
+          cookie 失效会自动调 YYB Go 换新 cookie 并写回青龙 SFSY_ACCOUNTS
+  或 SFSY_ACCOUNTS 每项加 "yyb_ref": "openid 或 http://yyb地址@openid"
 
 青龙环境变量（Bark，与 hifiti 相同契约）：
   BARK_URL  或  BARK_KEY + 可选 BARK_SERVER
@@ -56,12 +61,22 @@ except Exception:
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 APP_NAME = "顺丰速运"
-VERSION = "1.4.0"
+VERSION = "1.4.2"
 
 MCS_HOST = "mcs-mimp-web.sf-express.com"
 MCS_ORIGIN = f"https://{MCS_HOST}"
 MCS_TOKEN = "wwesldfs29aniversaryvdld29"
 MCS_SYS_CODE = "MCS-MIMP-CORE"
+
+# YYB Go：cookie 失效时自动换新（微信小程序「顺丰速运」）
+YYB_DEFAULT_APPID = "wxd4185d00bf7e08ac"
+YYB_SF_PUBLIC_ID = "gh_f9d9fca26a50"
+YYB_UCMP_BASE = "https://ucmp.sf-express.com"
+YYB_UA = (
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 16_2 like Mac OS X) "
+    "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 "
+    "MicroMessenger/8.0.69(0x1800452d) NetType/WIFI Language/zh_CN"
+)
 
 DEFAULT_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -102,10 +117,6 @@ MISSING_CONFIG_HINT = (
 )
 
 # 积分 / 活动接口（供构造与测试）
-URL_APP_SIGN = (
-    f"{MCS_ORIGIN}/mcs-mimp/commonPost/"
-    "~memberNonactivity~integralTaskSignPlusService~getUnFetchPointAndDiscount"
-)
 URL_NEW_SIGN = (
     f"{MCS_ORIGIN}/mcs-mimp/commonPost/"
     "~memberNonactivity~integralSignV2Service~sign"
@@ -366,6 +377,7 @@ class Account:
     name: str
     sfsy_url: str = ""
     cookie: str = ""
+    yyb_ref: str = ""
 
     def has_session(self) -> bool:
         return bool(self.sfsy_url.strip() or self.cookie.strip())
@@ -373,6 +385,7 @@ class Account:
     def normalize(self) -> None:
         self.sfsy_url = self.sfsy_url.strip()
         self.cookie = self.cookie.strip()
+        self.yyb_ref = self.yyb_ref.strip()
         if self.cookie.lower().startswith("cookie:"):
             self.cookie = self.cookie.split(":", 1)[1].strip()
         # 有人把 cookie 填进 sfsy_url
@@ -519,6 +532,7 @@ def _parse_accounts_json(raw: str) -> list[Account]:
             ),
             sfsy_url=str(item.get("sfsy_url") or item.get("url") or ""),
             cookie=str(item.get("cookie") or ""),
+            yyb_ref=str(item.get("yyb_ref") or item.get("yyb") or ""),
         )
         acc.normalize()
         accounts.append(acc)
@@ -849,34 +863,6 @@ class TaskRunner:
             if extracted:
                 self.task_code = extracted
 
-    def app_sign_in(self) -> tuple[bool, str]:
-        print("📝 [APP签到] 开始")
-        resp = self.http.request(URL_APP_SIGN, {}, platform="SFAPP")
-        if resp and resp.get("success"):
-            obj = resp.get("obj") or []
-            if isinstance(obj, list) and obj:
-                names = [str(i.get("packetName") or "未知奖励") for i in obj]
-                print(f"✨ [APP签到] 签到成功，获得【{', '.join(names)}】")
-            else:
-                print("📝 [APP签到] 今日已签到或无可领取奖励")
-            return True, ""
-        err = (resp or {}).get("errorMessage") or "请求失败"
-        if "没有待领取礼包" in str(err):
-            print("📝 [APP签到] 二次领取…")
-            time.sleep(1)
-            resp2 = self.http.request(URL_APP_SIGN, {}, platform="SFAPP")
-            if resp2 and resp2.get("success"):
-                obj2 = resp2.get("obj") or []
-                if isinstance(obj2, list) and obj2:
-                    names = [str(i.get("packetName") or "未知奖励") for i in obj2]
-                    print(f"✨ [APP签到] 二次领取成功，获得【{', '.join(names)}】")
-                else:
-                    print("📝 [APP签到] 二次领取完成，无可领取奖励")
-                return True, ""
-            err = (resp2 or {}).get("errorMessage") or err
-        print(f"❌ [APP签到] 失败: {err}")
-        return False, str(err)
-
     def new_sign_in(self) -> tuple[bool, str]:
         print("📝 [新签到] 开始")
         resp = self.http.request(URL_NEW_SIGN, {}, platform="SFAPP")
@@ -898,7 +884,7 @@ class TaskRunner:
         return False, str(err)
 
     def mini_sign_in(self) -> tuple[bool, str]:
-        print("📝 [小程序签到] 开始")
+        print("📝 [签到有礼] 开始")
         url, data = build_mini_sign_request()
         resp = self.http.request(url, data)
         if resp and resp.get("success"):
@@ -907,12 +893,12 @@ class TaskRunner:
             packets = obj.get("integralTaskSignPackageVOList") or []
             if packets:
                 name = packets[0].get("packetName", "未知奖励")
-                print(f"✨ [小程序签到] 成功，获得【{name}】，本周累计【{count_day + 1}】天")
+                print(f"✨ [签到有礼] 成功，获得【{name}】，本周累计【{count_day + 1}】天")
             else:
-                print(f"📝 [小程序签到] 今日已签到，本周累计【{count_day + 1}】天")
+                print(f"📝 [签到有礼] 今日已签到，本周累计【{count_day + 1}】天")
             return True, ""
         err = (resp or {}).get("errorMessage") or "请求失败"
-        print(f"❌ [小程序签到] 失败: {err}")
+        print(f"❌ [签到有礼] 失败: {err}")
         return False, str(err)
 
     def super_welfare(self) -> tuple[str, str]:
@@ -1195,6 +1181,338 @@ class TaskRunner:
 
 
 # ---------------------------------------------------------------------------
+# YYB Go 自动刷新顺丰 cookie（cookie 失效时调用）
+# ---------------------------------------------------------------------------
+
+@dataclass
+class YybEndpoint:
+    base: str
+    ref: str
+    name: str = ""
+
+
+def parse_yyb_go_entries(raw: str) -> list[YybEndpoint]:
+    """解析 YYB_GO：每行（或 & 分隔）`http://host:port@ref#备注`。"""
+    out: list[YybEndpoint] = []
+    for piece in re.split(r"[\r\n&]+", raw or ""):
+        text = piece.strip()
+        if not text or "@" not in text:
+            continue
+        remark = ""
+        if "#" in text:
+            text, remark = text.split("#", 1)
+        base, ref = text.rsplit("@", 1)
+        base = base.strip().rstrip("/")
+        if base and not base.startswith(("http://", "https://")):
+            base = "http://" + base
+        if base and ref.strip():
+            out.append(YybEndpoint(base=base, ref=ref.strip(), name=remark.strip()))
+    return out
+
+
+def resolve_yyb_endpoint(account: Account) -> Optional[YybEndpoint]:
+    """按显式 yyb_ref 或 YYB_GO 备注名匹配该顺丰账号对应的 YYB 账号。"""
+    entries = parse_yyb_go_entries(_env("YYB_GO") or _env("YYB_SERVER"))
+    if account.yyb_ref:
+        raw = account.yyb_ref
+        if "@" in raw:
+            base, ref = raw.rsplit("@", 1)
+            base = base.strip().rstrip("/")
+            if not base.startswith(("http://", "https://")):
+                base = "http://" + base
+            return YybEndpoint(base=base, ref=ref.strip(), name=account.name)
+        base = _env("YYB_SERVER") or (entries[0].base if entries else "")
+        base = (base or "http://192.168.3.177:8100").rstrip("/")
+        return YybEndpoint(base=base, ref=raw, name=account.name)
+    name = account.name.strip().lower()
+    if not name:
+        return None
+    for entry in entries:
+        if entry.name and entry.name.lower() == name:
+            return entry
+    return None
+
+
+def _yyb_api(
+    base: str,
+    method: str,
+    path: str,
+    *,
+    timeout: int = 30,
+    **kwargs: Any,
+) -> Any:
+    url = base.rstrip("/") + path
+    try:
+        resp = requests.request(method, url, timeout=timeout, verify=False, **kwargs)
+    except requests.RequestException as exc:
+        raise RuntimeError(f"请求 {url} 失败: {exc}") from exc
+    if resp.status_code >= 400:
+        raise RuntimeError(f"YYB HTTP {resp.status_code}: {resp.text[:200]}")
+    try:
+        data = resp.json()
+    except Exception as exc:
+        raise RuntimeError(f"YYB 返回非 JSON（HTTP {resp.status_code}）") from exc
+    if isinstance(data, dict) and "code" in data and "msg" in data:
+        if data.get("code") != 0:
+            raise RuntimeError(str(data.get("msg") or f"YYB 返回 code={data.get('code')}"))
+        return data.get("data")
+    return data
+
+
+def yyb_get_wx_code(base: str, ref: str, appid: str) -> str:
+    data = _yyb_api(
+        base,
+        "POST",
+        "/wxapp/getCode",
+        json={"ref": ref, "app_id": appid},
+        timeout=30,
+    )
+    if isinstance(data, str) and data:
+        return data
+    if isinstance(data, dict):
+        result = data.get("result") or {}
+        if isinstance(result, dict) and result.get("code"):
+            return str(result["code"])
+        code = data.get("code")
+        if code not in (None, "", 0):
+            return str(code)
+    raise RuntimeError(f"getCode 未返回 code: {str(data)[:120]}")
+
+
+def _collect_sf_cookies(session: requests.Session) -> dict[str, str]:
+    cookies: dict[str, str] = {}
+    for cookie in session.cookies:
+        domain = cookie.domain or ""
+        if "mcs-mimp" in domain or "sf-express" in domain:
+            cookies[cookie.name] = cookie.value
+    return cookies
+
+
+def _fill_missing_sf_cookies(
+    session: requests.Session,
+    cookies: dict[str, str],
+) -> None:
+    session_id = cookies.get("sessionId")
+    if not session_id:
+        return
+    try:
+        session.get(
+            f"{MCS_ORIGIN}/mcs-mimp/app/index.html",
+            headers={"user-agent": YYB_UA, "cookie": f"sessionId={session_id}"},
+            timeout=15,
+            allow_redirects=True,
+        )
+        cookies.update(_collect_sf_cookies(session))
+    except Exception:
+        pass
+
+
+def exchange_sf_cookie(code: str) -> dict[str, str]:
+    """wx.login code → 顺丰积分中心 cookie（与 get_cookie.py 同一链路）。"""
+    session = requests.Session()
+    session.verify = False
+
+    resp = session.get(
+        f"{YYB_UCMP_BASE}/wxaccess/weixin/appOnLogin",
+        params={"code": code, "publicId": YYB_SF_PUBLIC_ID},
+        timeout=25,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    suuid = str(data.get("sessionId") or "")
+    if not suuid:
+        raise RuntimeError(f"appOnLogin 未返回 sessionId: {str(data)[:200]}")
+
+    browser = requests.Session()
+    browser.verify = False
+    try:
+        browser.post(
+            f"{YYB_UCMP_BASE}/wxopen/weixin/wxMemIsBind",
+            json={},
+            headers={
+                "user-agent": YYB_UA,
+                "content-type": "application/json",
+                "accept": "application/json, text/plain, */*",
+                "cookie": f"suuid={suuid}",
+                "referer": (
+                    f"https://servicewechat.com/{YYB_DEFAULT_APPID}/"
+                    "663/page-frame.html"
+                ),
+            },
+            timeout=15,
+        )
+    except Exception:
+        pass
+
+    biz_code = json.dumps(
+        {
+            "path": "/up-member/newPoints",
+            "linkCode": "SFAC20230803190840424",
+            "supportShare": "YES",
+            "subCategoryCode": "1",
+            "from": "mypoint",
+            "categoryCode": "1",
+        },
+        ensure_ascii=False,
+    )
+    sfnew_url = (
+        f"{YYB_UCMP_BASE}/wechat-act/weixin/activity/sfnewactivity?"
+        f"bizCode={quote(biz_code)}&regSource=mypoint&citycode=025"
+        f"&cityname={quote('广州')}&wxapp-version=V17.49&suuid={suuid}"
+    )
+    browser.get(
+        sfnew_url,
+        headers={
+            "user-agent": YYB_UA,
+            "accept": (
+                "text/html,application/xhtml+xml,application/xml;q=0.9,"
+                "*/*;q=0.8"
+            ),
+        },
+        timeout=25,
+        allow_redirects=True,
+    )
+
+    cookies = _collect_sf_cookies(browser)
+    if not cookies.get("_login_mobile_") or not cookies.get("_login_user_id_"):
+        _fill_missing_sf_cookies(browser, cookies)
+
+    missing = [
+        key
+        for key in ("sessionId", "_login_mobile_", "_login_user_id_")
+        if not cookies.get(key)
+    ]
+    if missing:
+        raise RuntimeError(f"换取的 Cookie 不完整，缺少: {', '.join(missing)}")
+
+    ordered: list[str] = []
+    seen: set[str] = set()
+    for key in (
+        "sessionId",
+        "_login_mobile_",
+        "_login_user_id_",
+        "HWWAFSESTIME",
+        "HWWAFSESID",
+        "JSESSIONID",
+    ):
+        value = cookies.get(key)
+        if value:
+            ordered.append(f"{key}={value}")
+            seen.add(key)
+    for key, value in cookies.items():
+        if key not in seen and value:
+            ordered.append(f"{key}={value}")
+
+    return {
+        "cookie": ";".join(ordered),
+        "mobile": cookies.get("_login_mobile_", ""),
+        "user_id": cookies.get("_login_user_id_", ""),
+    }
+
+
+def refresh_cookie_via_yyb(account: Account) -> tuple[Optional[str], str]:
+    """通过 YYB Go 换一个新的顺丰 cookie；失败返回 (None, 原因)。"""
+    endpoint = resolve_yyb_endpoint(account)
+    if endpoint is None:
+        return None, "未找到 YYB 账号（YYB_GO 无同名备注，且未配置 yyb_ref）"
+    appid = _env("SF_WX_APPID") or YYB_DEFAULT_APPID
+    try:
+        code = yyb_get_wx_code(endpoint.base, endpoint.ref, appid)
+    except Exception as exc:
+        return None, f"YYB getCode 失败: {exc}"
+    try:
+        record = exchange_sf_cookie(code)
+    except Exception as exc:
+        return None, f"顺丰换 cookie 失败: {exc}"
+    print(
+        f"🔄 [{account.name}] YYB Go 已换到新 cookie"
+        f"（手机号 {mask_mobile(record.get('mobile') or '')}）"
+    )
+    return str(record.get("cookie") or ""), ""
+
+
+def persist_cookie_to_qinglong(account: Account, new_cookie: str) -> bool:
+    """把刷新后的 cookie 写回青龙 SFSY_ACCOUNTS（仅青龙容器内生效，本地静默跳过）。"""
+    db_path = Path(os.getenv("QL_DIR") or "/ql") / "data/db/database.sqlite"
+    if not db_path.is_file():
+        return False
+    mobile = parse_cookie_string(new_cookie).get("_login_mobile_", "")
+    try:
+        import sqlite3
+        import urllib.request
+
+        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            info_row = con.execute(
+                "SELECT info FROM Auths WHERE type='authConfig'"
+            ).fetchone()
+            env_row = con.execute(
+                "SELECT id, name, value, remarks FROM Envs WHERE name='SFSY_ACCOUNTS'"
+            ).fetchone()
+        finally:
+            con.close()
+        if not info_row or not env_row:
+            return False
+        info = json.loads(info_row[0])
+        env_id, env_name, env_value, remarks = env_row
+        try:
+            items = json.loads(env_value)
+        except Exception:
+            return False
+        if not isinstance(items, list):
+            return False
+        updated = False
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            existing = parse_cookie_string(
+                str(item.get("cookie") or item.get("sfsy_url") or "")
+            )
+            same_mobile = bool(mobile) and existing.get("_login_mobile_") == mobile
+            same_name = str(item.get("name") or "") == account.name
+            if same_mobile or same_name:
+                item["cookie"] = new_cookie
+                updated = True
+                break
+        if not updated:
+            return False
+        base = _env("QL_API_URL") or "http://127.0.0.1:5700"
+        req = urllib.request.Request(
+            base.rstrip("/") + "/api/user/login",
+            data=json.dumps(
+                {"username": info.get("username"), "password": info.get("password")}
+            ).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        token = json.loads(
+            urllib.request.urlopen(req, timeout=20).read().decode()
+        )["data"]["token"]
+        payload = json.dumps(
+            {
+                "id": env_id,
+                "name": env_name,
+                "value": json.dumps(items, ensure_ascii=False),
+                "remarks": remarks,
+            }
+        ).encode()
+        req2 = urllib.request.Request(
+            base.rstrip("/") + "/api/envs",
+            data=payload,
+            method="PUT",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+            },
+        )
+        resp = json.loads(urllib.request.urlopen(req2, timeout=25).read().decode())
+        return resp.get("code") == 200
+    except Exception as exc:
+        print(f"⚠️ [{account.name}] 新 cookie 写回青龙失败: {exc}")
+        return False
+
+
+# ---------------------------------------------------------------------------
 # 账号执行 / 摘要
 # ---------------------------------------------------------------------------
 
@@ -1220,6 +1538,25 @@ def run_account(account: Account, cfg: AppConfig) -> dict[str, Any]:
     print(f"🔐 [{account.name}] 使用 sfsyUrl / cookie 登录")
     ok, user_id, phone = client.login_session(account)
     if not ok:
+        print(f"🔄 [{account.name}] cookie 失效，尝试通过 YYB Go 刷新…")
+        refreshed, yyb_err = refresh_cookie_via_yyb(account)
+        if refreshed:
+            account.cookie = refreshed
+            account.sfsy_url = ""
+            account.normalize()
+            client = SFClient(cfg)
+            ok, user_id, phone = client.login_session(account)
+            if ok:
+                result["via"] = "yyb-refresh"
+                if persist_cookie_to_qinglong(account, refreshed):
+                    print(f"💾 [{account.name}] 新 cookie 已写回青龙 SFSY_ACCOUNTS")
+                else:
+                    print(f"⚠️ [{account.name}] 新 cookie 未写回青龙（本地运行或 SFSY_ACCOUNTS 未配置）")
+            else:
+                print(f"❌ [{account.name}] YYB Go 刷新的 cookie 仍无法登录")
+        elif yyb_err:
+            print(f"⚠️ [{account.name}] YYB Go 刷新不可用: {yyb_err}")
+    if not ok:
         result["message"] = "cookie/url 登录失败，未拿到 _login_mobile_"
         print(f"❌ [{account.name}] {result['message']}")
         return result
@@ -1228,8 +1565,6 @@ def run_account(account: Account, cfg: AppConfig) -> dict[str, Any]:
     print(f"👤 [{account.name}] 【{mask_mobile(phone)}】登录成功")
     time.sleep(random.uniform(0.8, 2.0))
     runner = TaskRunner(client, cfg, user_id)
-    runner.app_sign_in()
-    time.sleep(1)
     runner.new_sign_in()
     time.sleep(1)
     runner.mini_sign_in()

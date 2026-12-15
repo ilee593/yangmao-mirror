@@ -1,2 +1,4 @@
 requests>=2.31.0
 PyYAML>=6.0.1
+# get_cookie.py --write 保留 YAML 注释时可选；未安装则退回 PyYAML
+ruamel.yaml>=0.18

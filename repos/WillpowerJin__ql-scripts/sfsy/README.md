@@ -8,15 +8,17 @@
 
 ## 会做什么
 
-1. **APP 签到** `getUnFetchPointAndDiscount`
-2. **新签到** `integralSignV2Service~sign`
-3. **小程序签到** `automaticSignFetchPackage`
-4. **积分任务** 列表 / 完成 / 领积分，以及生活特权领券
-5. **超值福利签到** `superWelfare~receiveRedPacket`（社区常规、接口仍存活）
-6. **采蜜/丰蜜**、**会员日**（每月 26–28 日）：接口仍开放则做，活动结束 / 没有资格 / 不在窗口则跳过
-7. 日志带 **emoji**；配置了 `BARK_URL` / `BARK_KEY` 时推送 **Bark** 摘要
+1. **新签到** `integralSignV2Service~sign`
+2. **签到有礼（APP/微信渠道）** `automaticSignFetchPackage`
+3. **积分任务** 列表 / 完成 / 领积分，以及生活特权领券
+4. **超值福利签到** `superWelfare~receiveRedPacket`（社区常规、接口仍存活）
+5. **采蜜/丰蜜**、**会员日**（每月 26–28 日）：接口仍开放则做，活动结束 / 没有资格 / 不在窗口则跳过
+6. 日志带 **emoji**；配置了 `BARK_URL` / `BARK_KEY` 时推送 **Bark** 摘要
 
 过期季节活动（端午、年终集卡 YEAREND_2024、周年庆 2024、32 周年游戏）不会引入。
+
+> 旧版 `getUnFetchPointAndDiscount` 已移除。该接口现在会返回「渠道错误」，
+> 不再参与每日签到；APP 和微信渠道的每日签到由 `automaticSignFetchPackage` 完成。
 
 ## 登录
 
@@ -105,7 +107,49 @@ cp config.example.yaml config.yaml   # 填写 sfsy_url / cookie，不要 git add
 python3 daily.py
 ```
 
-## 获取 cookie / sfsyUrl
+## 自动获取 Cookie（推荐，需 YYB Go）
+
+如果局域网里已有 YYB Go，并且微信账号已经扫码绑定：
+
+```bash
+cd sfsy
+python3 get_cookie.py --list          # 查看 YYB 已绑定账号
+python3 get_cookie.py --write         # 自动换 Cookie 并写回 config.yaml
+```
+
+没有在线账号时，生成二维码扫码绑定：
+
+```bash
+python3 get_cookie.py --scan --write
+```
+
+默认 YYB 地址是 `http://192.168.3.177:8100`，也可显式指定：
+
+```bash
+YYB_SERVER='http://192.168.3.177:8100@openid' python3 get_cookie.py --write
+```
+
+脚本会先用 `daily.py` 的积分中心 session 校验，通过后才写回；原配置备份为
+`config.yaml.bak`。
+
+### 自动刷新（daily.py 内置，青龙推荐）
+
+`daily.py` 在 cookie 失效时会自动调 YYB Go 换新 cookie 并重试登录：
+
+- 通过青龙已有的 `YYB_GO`（`http://yyb地址@ref#备注`）按**备注名 = 顺丰账号 name** 匹配
+  （例如 YYB_GO 里备注写 `iPhone`，顺丰账号 name 也叫 `iPhone`，即可自动匹配）
+- 或在该账号 JSON 里显式写 `"yyb_ref": "openid 或 http://yyb地址@openid"`：
+
+```json
+[
+  {"name":"iPhone","cookie":"sessionId=...","yyb_ref":"pcmgr:625144035"}
+]
+```
+
+刷新成功后会用青龙 API `PUT /api/envs` 把新 cookie 写回 `SFSY_ACCOUNTS`（仅青龙容器内生效，
+本地运行时跳过写回）。前提是 YYB Go 里该微信账号在线（status 非 expired）。
+
+## 手动获取 cookie / sfsyUrl（抓包）
 
 1. 打开顺丰 APP 或小程序 → 我的 → 积分
 2. 抓包以下 URL 之一整段复制：
@@ -120,8 +164,9 @@ python3 daily.py
 | 文件 | 说明 |
 |------|------|
 | `daily.py` | 日常任务入口 |
+| `get_cookie.py` | 从 YYB Go 自动换 Cookie / 扫码绑号 |
 | `config.example.yaml` | 本地配置示例 |
-| `requirements.txt` | `requests` + 可选 `PyYAML` |
+| `requirements.txt` | `requests` + `PyYAML` + 可选 `ruamel.yaml` |
 
 原版 `顺丰速运日常任务v1.3.py` 与 `test_daily.py` 只在本地保留（已 gitignore），
 不参与订阅，避免青龙多建无用任务。
