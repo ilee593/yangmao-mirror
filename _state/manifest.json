@@ -73,9 +73,9 @@
         "fun/config.example.yaml": "3513006c47c644844b0cb02872fce19ade3e47948c320f15962c0545b1eb8c07",
         "fun/mine.py": "899d1d8f1d0c17166c9c598d4d621dcc6b458ac6b15f63a2d9b9e9722751c920",
         "fun/requirements.txt": "89d96528261e39e0be1f0bd6da192ded29835339a669eb5b448849ea9c8aec2b",
-        "hifiti/README.md": "429aeff04ba2a444da6cbb7169c93bfa3197fd39f9ef1d63af55f443c9acc544",
-        "hifiti/checkin.py": "132efce7189f2879e8a90339c1914f512a01a733a0ebf021effccaef574ce80f",
-        "hifiti/config.example.yaml": "ca0f39aa7f9e3b5fcce184335c59110288a28e4d38e9750b06cfd2c196937c5f",
+        "hifiti/README.md": "a9ea7b626acb64eed172f525069ab356d2fee61e9884fc3ef58bb1dab8d7750f",
+        "hifiti/checkin.py": "fe097e8dc6edeab6c66bd1a123d46723dc70e2776110d085366873308f7e45ce",
+        "hifiti/config.example.yaml": "6aff8cdbbd12b1c6d438cf4dad613b7ba8b791cbe97db5f29addaaffa35feb71",
         "hifiti/requirements.txt": "83a2f84c63f1a10f7ff723f993c14ba98cab5094ef57c991f15592fe71ffc64c",
         "huazhu/README.md": "c955799b3afd248d4ab1e9d918418be8dc5c46a921402dfc3205d798e452fdea",
         "huazhu/config.example.yaml": "d03f53e462c6fef42983d03077f3386f0c57d707d008c3b83f62ecf78e41c76a",
@@ -149,8 +149,8 @@
         "zhixuanbao/daily.py": "d998acfbb3d18527d5ca5a484c468f739eede28f8f17cbce6d89ca4b606b823d",
         "zhixuanbao/requirements.txt": "ed73ba11243a0099034f10ac500db984959bb8f37086532f864d75a3620916c8"
       },
-      "upstream_at": "2026-12-15 22:52",
-      "upstream_sha": "c086afe"
+      "upstream_at": "2026-12-16 14:36",
+      "upstream_sha": "9017ee1"
     },
     "aliezencore/qingLongScripts": {
       "branch": "main",
@@ -545,6 +545,6 @@
       "upstream_sha": "e62b63d"
     }
   },
-  "synced_at": "2026-12-16T13:38:38+08:00",
+  "synced_at": "2026-12-16T16:07:20+08:00",
   "version": 1
 }

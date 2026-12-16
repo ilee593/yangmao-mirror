@@ -8,6 +8,7 @@ accounts:
     cookie: "bbs_sid=请替换; bbs_token=请替换"
     username: "可选_备用登录用户名"
     password: "可选_备用登录密码"
+    # proxy: "http://192.168.1.2:1070"   # 可选，单账号代理（覆盖全局 proxy）
 
   # 也可以只配密码
   # - name: "备号"
@@ -15,6 +16,8 @@ accounts:
   #   username: "xxx"
   #   password: "xxx"
 
+# 可选全局代理（环境变量 HIFINI_PROXY 优先，仅作用于 HiFiNi 请求，不影响 Bark）
+# proxy: "http://192.168.1.2:1070"
 timeout: 20
 max_retries: 3
 retry_interval: 15

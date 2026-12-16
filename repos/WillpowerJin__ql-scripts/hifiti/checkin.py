@@ -12,12 +12,14 @@ new Env('HiFiNi签到');
   3. 从青龙 / 系统环境变量读取配置（也可本地 config.yaml）
 
 青龙环境变量（账号）：
-  HIFINI_ACCOUNTS  推荐。JSON 数组，支持 Cookie + 密码备用，多账号
+  HIFINI_ACCOUNTS  推荐。JSON 数组，支持 Cookie + 密码备用 + 可选 proxy，多账号
   或下列按索引对齐的变量（& 分隔多账号）：
     HIFINI_COOKIE / HIFINI_USERNAME / HIFINI_PASSWORD
     HIFINI_NAME（可选） HIFINI_DOMAIN（可选，默认 www.hifiti.com）
   或仅密码：
     HIFINI_LOGIN = 域名|用户名|密码&...
+  可选代理（仅作用于 HiFiNi 请求，不影响 Bark 通知）：
+    HIFINI_PROXY = http://host:port 或 socks5h://host:port（SOCKS 需 PySocks）
 
 青龙环境变量（Bark 通知）：
   BARK_URL   完整推送地址，如 https://api.day.app/你的Key/
@@ -42,7 +44,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit, urlunsplit
 
 import requests
 
@@ -73,6 +75,7 @@ class Account:
     username: str = ""
     password: str = ""
     domain: str = DEFAULT_DOMAIN
+    proxy: str = ""
 
     def has_cookie(self) -> bool:
         return bool(self.cookie.strip())
@@ -98,6 +101,7 @@ class Account:
         )
         self.cookie = self.cookie.strip()
         self.username = self.username.strip()
+        self.proxy = self.proxy.strip()
         if self.cookie.lower().startswith("cookie:"):
             self.cookie = self.cookie.split(":", 1)[1].strip()
 
@@ -133,6 +137,25 @@ class AppConfig:
     max_retries: int = 3
     retry_interval: int = 15
     user_agent: str = DEFAULT_UA
+    proxy: str = ""
+
+
+def _mask_proxy(proxy: str) -> str:
+    """日志脱敏：隐藏代理 URL 中的用户名密码。"""
+    p = proxy.strip()
+    if not p:
+        return ""
+    try:
+        parts = urlsplit(p)
+        if parts.username or parts.password:
+            host = parts.hostname or ""
+            if ":" in host and not host.startswith("["):
+                host = f"[{host}]"
+            netloc = f"***@{host}" + (f":{parts.port}" if parts.port else "")
+            return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+    except Exception:
+        pass
+    return p
 
 
 def _env(name: str, default: str = "") -> str:
@@ -183,6 +206,7 @@ def _parse_accounts_json(raw: str) -> list[Account]:
             username=str(item.get("username") or item.get("email") or ""),
             password=str(item.get("password") or ""),
             domain=str(item.get("domain") or DEFAULT_DOMAIN),
+            proxy=str(item.get("proxy") or ""),
         )
         acc.normalize()
         accounts.append(acc)
@@ -289,6 +313,7 @@ def load_config_from_env() -> Optional[AppConfig]:
     max_retries = int(_env("HIFINI_MAX_RETRIES") or "3")
     retry_interval = int(_env("HIFINI_RETRY_INTERVAL") or "15")
     ua = _env("HIFINI_UA") or DEFAULT_UA
+    proxy = _env("HIFINI_PROXY")
 
     return AppConfig(
         accounts=accounts,
@@ -297,6 +322,7 @@ def load_config_from_env() -> Optional[AppConfig]:
         max_retries=max_retries,
         retry_interval=retry_interval,
         user_agent=ua,
+        proxy=proxy,
     )
 
 
@@ -324,6 +350,7 @@ def load_config_yaml(path: Path) -> AppConfig:
             username=str(item.get("username") or ""),
             password=str(item.get("password") or ""),
             domain=str(item.get("domain") or DEFAULT_DOMAIN),
+            proxy=str(item.get("proxy") or ""),
         )
         acc.normalize()
         if not acc.has_cookie() and not acc.has_password():
@@ -362,6 +389,7 @@ def load_config_yaml(path: Path) -> AppConfig:
         max_retries=int(raw.get("max_retries") or 3),
         retry_interval=int(raw.get("retry_interval") or 15),
         user_agent=str(raw.get("user_agent") or DEFAULT_UA),
+        proxy=_env("HIFINI_PROXY") or str(raw.get("proxy") or "").strip(),
     )
 
 
@@ -382,6 +410,9 @@ class HiFiTiClient:
                 "X-Requested-With": "XMLHttpRequest",
             }
         )
+        self.proxy = (account.proxy or cfg.proxy).strip()
+        if self.proxy:
+            self.session.proxies.update({"http": self.proxy, "https": self.proxy})
         self.base = f"https://{account.domain}"
         self.used_fallback_login = False
 
@@ -898,6 +929,7 @@ def resolve_config(args: argparse.Namespace) -> AppConfig:
 def main() -> int:
     parser = argparse.ArgumentParser(description="HiFiNi 自动签到（青龙 / Bark）")
     parser.add_argument("-c", "--config", help="本地 yaml 配置路径（可选）")
+    parser.add_argument("--proxy", help="覆盖代理地址，如 http://host:port（可选）")
     parser.add_argument("-v", "--verbose", action="store_true", help="调试日志")
     args = parser.parse_args()
 
@@ -909,14 +941,25 @@ def main() -> int:
         logger.error("❌ %s", e)
         return 2
 
+    if args.proxy:
+        cfg.proxy = args.proxy.strip()
+
     logger.info("🎵 HiFiNi 自动签到")
-    logger.info("   账号 %s 个 · 通知 %s", len(cfg.accounts), "开" if cfg.notify.enabled() else "关")
+    logger.info(
+        "   账号 %s 个 · 通知 %s%s",
+        len(cfg.accounts),
+        "开" if cfg.notify.enabled() else "关",
+        f" · 全局代理 {_mask_proxy(cfg.proxy)}" if cfg.proxy else "",
+    )
 
     account_results: list[tuple[str, dict[str, Any]]] = []
 
     for acc in cfg.accounts:
         log_banner(f"👤 {acc.name}")
         logger.info("[%s] 🔐 鉴权配置：%s", acc.name, _via_label(acc.auth_label()))
+        effective_proxy = (acc.proxy or cfg.proxy).strip()
+        if effective_proxy:
+            logger.info("[%s] 🌐 使用代理：%s", acc.name, _mask_proxy(effective_proxy))
         try:
             result = HiFiTiClient(acc, cfg).run()
         except Exception as e:

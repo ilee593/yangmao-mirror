@@ -53,7 +53,8 @@ Cookie + 密码备用，多账号最清晰：
     "domain": "www.hifiti.com",
     "cookie": "bbs_sid=xxx; bbs_token=yyy",
     "username": "你的用户名或邮箱",
-    "password": "你的密码"
+    "password": "你的密码",
+    "proxy": "可选，如 http://192.168.1.2:1070"
   }
 ]
 ```
@@ -109,6 +110,7 @@ HIFINI_NAME=主号
 
 | 变量 | 说明 |
 |------|------|
+| `HIFINI_PROXY` | 可选，全局代理（如 `http://192.168.1.2:1070` 或 `socks5h://...`），仅作用于 HiFiNi 请求，不影响 Bark；HTTP 代理无需额外依赖，SOCKS5 需安装 `PySocks` |
 | `HIFINI_TIMEOUT` | 请求超时秒数，默认 20 |
 | `HIFINI_MAX_RETRIES` | 重试次数，默认 3 |
 | `HIFINI_RETRY_INTERVAL` | 重试间隔秒，默认 15 |
