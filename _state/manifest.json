@@ -187,8 +187,9 @@
     "lcmovie/YYB-GO-Script-i": {
       "branch": "main",
       "files": {
-        "README.md": "4a30c9b9b33850ec367be7e37068200923afa4688713cf8cbd5e673c169f9830",
+        "README.md": "4a2bd0d2888580aa7d3797fc6d8b1f725aa0a4c353c099116fc5049cb0d0f12d",
         "idp-script/Rainyun.py": "e1ab070dc35653c09a1d8160c1b701d66e365d92b07bcce17a20a9e5b903af4e",
+        "idp-script/dx_hyr_12.py": "3e16e29573cc0b9277276584e8234a768254018e1c1af2b17eb759771a5792d2",
         "idp-script/dxai.py": "d0ad95395ba47b9f040ea4d933ddb7102cd72e5b362bf9613d6b2a115379e41d",
         "idp-script/dxgy12.py": "7b5cf38a7cf26c740818fd1c1cce8d1222e22c03dd08405a686f2cd28a2e7a27",
         "idp-script/dxklm12.11.py": "96af7bd1e09115729121ea880ba7bcf9fd2cf09d26419e07d1243f0fefc742a5",
@@ -234,8 +235,8 @@
         "wx-script/zippo.js": "17aa870267075dcda8a0066b8acb35e2264b81aeafd038168a61f29df6aae634",
         "wx-script/ztkd.py": "f88665f1b285e3c4b1ed94fa4308eaf70cabeb6b56989c2215ff64d6779a19cf"
       },
-      "upstream_at": "2026-12-17 15:34",
-      "upstream_sha": "fffffb1"
+      "upstream_at": "2026-12-17 22:27",
+      "upstream_sha": "96c40f3"
     },
     "wsng911/CMCC-sign": {
       "branch": "main",
@@ -545,6 +546,6 @@
       "upstream_sha": "e62b63d"
     }
   },
-  "synced_at": "2026-12-17T20:10:06+08:00",
+  "synced_at": "2026-12-18T00:09:04+08:00",
   "version": 1
 }
