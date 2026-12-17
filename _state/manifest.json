@@ -207,7 +207,7 @@
         "wx-script/fzqd.py": "3e7c0ff7330b7036607c31c1cb15d4f1ebdd761836ae5fae0986567be5d85207",
         "wx-script/hlcx.py": "99128183f3c1495ac4f91ae1379e0feb4408d5473373ec3599a0957789592b86",
         "wx-script/hrt.py": "9adccb21bd07c4e75b121910892d03bb6db83646c77161a8e5083971ae06179a",
-        "wx-script/hshj.js": "13d9c47e9c10004aa25e2b9b5f621745a48d4a0ac1e55db01b5e8eb2a7854a5a",
+        "wx-script/hshj.js": "d8ac408486ee7fc7d1c8589d05eac733acd693c77b4cc378ad2c67ca62e6ae76",
         "wx-script/hsy.py": "6cf0221e38a2e393fd951f20b4b4b3e1ae01851a213348ab82942ac2ff531c60",
         "wx-script/hxaj.js": "be05302cdcbf7fd28654dcc42ab7671698fb8f8ebd96f43e462d0265df3c884f",
         "wx-script/jd_cookie.py": "787af3af86ed76e400a2f3188278b55baa38a434e533ca7d28ccc37e5216cdf4",
@@ -234,8 +234,8 @@
         "wx-script/zippo.js": "17aa870267075dcda8a0066b8acb35e2264b81aeafd038168a61f29df6aae634",
         "wx-script/ztkd.py": "f88665f1b285e3c4b1ed94fa4308eaf70cabeb6b56989c2215ff64d6779a19cf"
       },
-      "upstream_at": "2026-12-16 08:58",
-      "upstream_sha": "2ff6efe"
+      "upstream_at": "2026-12-17 15:34",
+      "upstream_sha": "fffffb1"
     },
     "wsng911/CMCC-sign": {
       "branch": "main",
@@ -545,6 +545,6 @@
       "upstream_sha": "e62b63d"
     }
   },
-  "synced_at": "2026-12-17T12:07:25+08:00",
+  "synced_at": "2026-12-17T16:08:52+08:00",
   "version": 1
 }
