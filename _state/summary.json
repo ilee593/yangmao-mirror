@@ -1,11 +1,11 @@
 {
-  "time": "2026-12-19 12:12",
+  "time": "2026-12-19 16:07",
   "date": "2026-12-19",
   "repo_url": "https://github.com/ilee593/yangmao-mirror/tree/mirror",
-  "total_added": 0,
-  "total_updated": 0,
+  "total_added": 8,
+  "total_updated": 1,
   "total_deleted": 0,
-  "changed": false,
+  "changed": true,
   "repos": [
     {
       "repo": "yuriyoung997/cmcc-auto-signin",
@@ -47,13 +47,13 @@
       "repo": "yang7758258/ohhh_QL-Script",
       "status": "ok",
       "branch": "main",
-      "added": 0,
-      "updated": 0,
+      "added": 8,
+      "updated": 1,
       "deleted": 0,
-      "files": 94,
+      "files": 102,
       "error": "",
-      "upstream_at": "2026-12-11 14:43",
-      "upstream_sha": "227ebef"
+      "upstream_at": "2026-12-19 12:52",
+      "upstream_sha": "9e3c117"
     },
     {
       "repo": "3238614968/QLPublic",

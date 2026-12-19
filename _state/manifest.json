@@ -271,6 +271,7 @@
         "README-彩云天气去广告.md": "55baa075283e61d2634a61a7c2e3017d078e42d73a231672871d5660d5e47897",
         "README-快手极速版.md": "1c79598e0abb4cf5e2e3da9e555e9a4f4eac929277f0f40eb30303045bee75bb",
         "README-欧普照明签到.md": "2a42073327e53591077afa099799514798c3840d18ac8d65fbdaa320aaff7fe8",
+        "README-波点音乐签到.md": "644902a64ca96476bc7c537f1258e0461a244d9e35cc2006b4329c9d0d87464d",
         "README-淘宝闪购QX取CK.md": "4b3b524df54fc1ee04d658d79766dc5dd1db49208e0ffb652e496804079d2df9",
         "README-淘宝闪购签到.md": "fa91843e004efb8753706944327589b83a7d97e6c368b4f24c056bf5f6eb87e5",
         "README-绿地尊享签到.md": "b014850bd868ee1d2541e3ab778c1d733ac76722df96792abd3808f02a6ab7f0",
@@ -278,11 +279,18 @@
         "README-雨云签到.md": "1ac1971059fe159b189c7bacb5ac0f8bd0821312ed84221de7a33b3e17247416",
         "README-麦门认证机签到.md": "0d386804cab01eb5a25146b553d08009129e838f8968988688ef70fb59e35bc8",
         "README-龙湖天街签到.md": "78db42c379418c55d945b5ea0f18bb0cec55612c4312a97281443f32d142cf31",
-        "README.md": "e0b19e9b63c3ed99d0008c01e4640aa5d113b265e6f87a36ae6041fb084e1365",
+        "README.md": "2270e9cf0e2b17608ca351de84ee5df7b85c39f6fe95696c6d8b90839e764cc8",
         "REPORT-彩云天气逆向.md": "1d7b3e9c4084f9e0dae37862bdb183737285019ffb447dc879cf4ad731094041",
         "TakeToken.cs": "83937dba8a00ba750fe9f5f201ef1136c93ecf0be5239e646a6bc1a1c562a23c",
         "_align.js": "3f812d17636eee070115a98eced5224ac0d299d808483eaff538026a35a83ee9",
         "_lock.js": "f3dfd724cad5909d01dfa1d7b9aca1a18b754e3ff3ea57d62474467c72c94aa1",
+        "_tree_pure_client.py": "190b9e9f9ff37a9839921250e160ed60223b3af530e6fd17d199385277825f30",
+        "bodian_accounts.example.json": "1cd1286ec4eab5071907d30d01242f64d351356400141a02f2fc089bd07c93ef",
+        "bodian_build_templates.py": "9beffb6c00d4333b97866b499590e856da1e06184d8cbb70ca5f8f8827081346",
+        "bodian_cookie_entry.py": "091cb0ab0fc58853a688aeff9dd2be40e9648c1c2fd96a2770cfe9376c158e87",
+        "bodian_device_profile.json": "705f1a07d3dfdf244581ac5467cb6ae7e9f8a1797ab1c5ebec672b698d09937d",
+        "bodian_multi_account.py": "8e50c03d0a19dad8bc43ba2e760001fca2653a481f0fb6a0acac366965678025",
+        "bodian_music_daily.py": "2f8e57bbf33c0c6f5d55badf0246dbeb1365ba7e982ef3cd9b70916aa8a6bd44",
         "build.bat": "c95676773fc881b90711ee5b91631d2ace133c0d5630d46257239219749ad3e8",
         "caiyun.qx.adreject.list": "469633c8200c96e13f497e8be90bb255d8e4a1b5a5ff7185070de07e40c244ad",
         "caiyun.qx.boxjs.json": "c8e72c8ee6dcc946266d1ad0c3d4f6130eccda90bbb2bf15356ae68f6b95116a",
@@ -356,8 +364,8 @@
         "预览-取Token界面.png": "666035a5aa1de451ea81b42275d1a15f4cbb6f1e5e6a21c88ce7f4e9867d029e",
         "龙湖取Token.exe": "2c2178e417d2a599c2aaef7a3d644cf1e74f1b4e654b1f771b631c07d2001c32"
       },
-      "upstream_at": "2026-12-11 14:43",
-      "upstream_sha": "227ebef"
+      "upstream_at": "2026-12-19 12:52",
+      "upstream_sha": "9e3c117"
     },
     "yuriyoung997/cmcc-auto-signin": {
       "branch": "main",
@@ -545,6 +553,6 @@
       "upstream_sha": "e62b63d"
     }
   },
-  "synced_at": "2026-12-19T12:12:41+08:00",
+  "synced_at": "2026-12-19T16:07:21+08:00",
   "version": 1
 }
