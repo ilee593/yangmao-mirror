@@ -187,7 +187,7 @@
     "lcmovie/YYB-GO-Script-i": {
       "branch": "main",
       "files": {
-        "README.md": "4a2bd0d2888580aa7d3797fc6d8b1f725aa0a4c353c099116fc5049cb0d0f12d",
+        "README.md": "a338851d0ea76644b76d52f7da179c5873a1a14be8d56134e2b754b268039d38",
         "idp-script/Rainyun.py": "e1ab070dc35653c09a1d8160c1b701d66e365d92b07bcce17a20a9e5b903af4e",
         "idp-script/dx_hyr_12.py": "3e16e29573cc0b9277276584e8234a768254018e1c1af2b17eb759771a5792d2",
         "idp-script/dxai.py": "d0ad95395ba47b9f040ea4d933ddb7102cd72e5b362bf9613d6b2a115379e41d",
@@ -216,6 +216,7 @@
         "wx-script/jph.js": "823c3827bc0eb536a16c4d08685c27eb3b3430d600e414b32363d4c397945066",
         "wx-script/lmf.py": "713f1668e6e7fa9d2b09948b574cafa59abd6993720d76ec9bc706416185d7ef",
         "wx-script/lqpj.py": "36ac005ffa6a72c2d9080b6f981eabcb20955cbcb7e1ce5b7ad9a3e1371983d2",
+        "wx-script/lxxf.py": "dc5791915b2a82d6635984764290afd8085c0463850ff1e3b3da1c64cc383e77",
         "wx-script/nfhk.py": "801715b3ea87d30ffd4583f4879c115a7fedeeaf012ef96cecca6c5542425756",
         "wx-script/paid.js": "2e5bf50f5ef26b7c358d801218cb9608a46eae71351d56380bba8790e68be4b5",
         "wx-script/qqmusic.py": "bd5a34d00f5944c6c399ee1be1c91f40d7770f62cde361c1746631bcc86c15d6",
@@ -234,8 +235,8 @@
         "wx-script/zippo.js": "17aa870267075dcda8a0066b8acb35e2264b81aeafd038168a61f29df6aae634",
         "wx-script/ztkd.py": "f88665f1b285e3c4b1ed94fa4308eaf70cabeb6b56989c2215ff64d6779a19cf"
       },
-      "upstream_at": "2026-12-18 15:33",
-      "upstream_sha": "14fd682"
+      "upstream_at": "2026-12-21 16:06",
+      "upstream_sha": "21f98e6"
     },
     "wsng911/CMCC-sign": {
       "branch": "main",
@@ -553,6 +554,6 @@
       "upstream_sha": "e62b63d"
     }
   },
-  "synced_at": "2026-12-21T12:23:23+08:00",
+  "synced_at": "2026-12-21T16:08:37+08:00",
   "version": 1
 }
