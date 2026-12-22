@@ -8,7 +8,6 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -84,7 +83,7 @@ class MockSessionTest(unittest.TestCase):
         return s
 
     def test_already_signed_skips_clockin(self):
-        today = datetime.now().strftime("%Y%m%d")
+        today = C.today_str()  # 北京时间，CI runner 可能在 UTC
         s = self._session([today], [today])
         with mock.patch.object(C, "make_session", return_value=s), \
              mock.patch.object(C, "clock_in") as ci:
@@ -94,7 +93,7 @@ class MockSessionTest(unittest.TestCase):
         self.assertFalse(got["clockin_done"])
 
     def test_unsigned_calls_clockin_once_then_verifies(self):
-        today = datetime.now().strftime("%Y%m%d")
+        today = C.today_str()  # 北京时间，CI runner 可能在 UTC
         s = self._session([], [today])
         with mock.patch.object(C, "make_session", return_value=s), \
              mock.patch.object(C, "clock_in") as ci, \

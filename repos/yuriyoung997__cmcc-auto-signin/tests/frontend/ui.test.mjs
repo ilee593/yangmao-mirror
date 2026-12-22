@@ -456,7 +456,7 @@ test('14. account list distinguishes global accounts with a GoTone badge', async
   const rows = document.querySelectorAll('#acctBox tbody tr');
   assert.equal(rows.length, 2);
   assert.equal(rows[0].querySelector('.badge.go').textContent, '全球通');
-  assert.equal(rows[1].querySelector('.badge.na').textContent, '普通');
+  assert.equal(rows[1].children[2].querySelector('.badge').textContent, '普通');
 
   rows[0].querySelector('button[data-act="edit-account"]').click();
   assert.equal(document.getElementById('eaType').value, 'global');

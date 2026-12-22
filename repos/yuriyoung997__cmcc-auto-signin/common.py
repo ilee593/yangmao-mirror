@@ -513,7 +513,9 @@ def classify_award(name) -> dict:
             # 话费型手气红包：不算「到手可用」，也不进台账明细（流量型照常算）
             # 「加赠券」是充值时额外送的，不是到手可用的话费，和话费手气红包一样不显示
             # 付费流量包（3元5G日包）：要花钱才有，不算到手也不显示
-            "ignored": paid or (kind == "fee" and (REDPACKET_WORD in t or "加赠" in t))}
+            # 「(需激活)」：还要到活动页激活，激活前的券不算到手，避免与激活后的券重复计数
+            "ignored": (paid or "需激活" in t
+                        or (kind == "fee" and (REDPACKET_WORD in t or "加赠" in t)))}
 
 
 def record_award(account, source, name, url="", size_mb=None, kind=None,

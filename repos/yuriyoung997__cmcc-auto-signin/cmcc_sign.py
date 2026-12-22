@@ -379,6 +379,52 @@ def claimable_award_ids(status_data: dict) -> list[tuple[str, str]]:
     return out
 
 
+def activate_sign_prize(s: requests.Session, use_url: str) -> str:
+    """激活「(需激活)」类签到奖（如 23签200MB日包 → 灵犀超级加倍活动页）。
+
+    2026-12-23 抓包：useUrl 指向 /qwhdhub/diy-client/<活动ID>，页面会取
+    /diyActivity/info/<活动ID> 里的 playMethodInfos[].actPlayMethod.componentId，
+    再 GET /diyLottery/lotterySafely/<componentId> 领出实际流量券。
+    返回激活后的奖品名；失败返回空串。
+    """
+    m = re.search(r"/diy-client/(\d+)", str(use_url or ""))
+    if not m:
+        return ""
+    act_id = m.group(1)
+    headers = api_headers(use_url)
+    try:
+        r = s.get(f"{BASE}/qwhdhub/diyActivity/info/{act_id}", headers=headers, timeout=30)
+        info = r.json()
+    except Exception as e:  # noqa: BLE001
+        log.debug("激活奖查询活动失败: %s", e)
+        return ""
+    if str(info.get("code")) != "SUCCESS":
+        return ""
+    data = info.get("data") if isinstance(info.get("data"), dict) else {}
+    comp = ""
+    for pm in (data.get("playMethodInfos") or []):
+        if not isinstance(pm, dict):
+            continue
+        apm = pm.get("actPlayMethod") if isinstance(pm.get("actPlayMethod"), dict) else {}
+        comp = str(apm.get("componentId") or "")
+        if comp:
+            break
+    if not comp:
+        return ""
+    try:
+        r = s.get(f"{BASE}/qwhdhub/diyLottery/lotterySafely/{comp}", headers=headers, timeout=30)
+        res = r.json()
+    except Exception as e:  # noqa: BLE001
+        log.debug("激活奖抽奖失败: %s", e)
+        return ""
+    if str(res.get("code")) != "SUCCESS":
+        return ""
+    for item in (res.get("data") or []):
+        if isinstance(item, dict) and item.get("prizeName"):
+            return str(item.get("prizeName") or "")
+    return ""
+
+
 def claim_task_awards(s: requests.Session, referer: str, status_data: dict,
                       account: str = "") -> list[str]:
     """领取所有已达标的连签/累计签到奖励（库存紧张领不到属正常）。
@@ -414,11 +460,21 @@ def claim_task_awards(s: requests.Session, referer: str, status_data: dict,
         status_text = resp.get("status") or resp.get("code") or "?"
         won = ((resp.get("data") or {}).get("prizeName")
                if isinstance(resp.get("data"), dict) else None)
+        use_url = ((resp.get("data") or {}).get("useUrl")
+                   if isinstance(resp.get("data"), dict) else "") or ""
         name = won or names.get(tid) or ""
-        results.append(f"{label}任务{tid}" + (f"（{name}）" if name else "") + f": {status_text} {resp.get('msg')}")
+        line = f"{label}任务{tid}" + (f"（{name}）" if name else "") + f": {status_text} {resp.get('msg')}"
+        if resp.get("code") == "SUCCESS" and name and "需激活" in name and use_url:
+            activated = activate_sign_prize(s, use_url)
+            if activated:
+                name = activated
+                line += f" → 已激活（{activated}）"
+            else:
+                line += " → 激活失败"
+        results.append(line)
         if resp.get("code") == "SUCCESS" and name:
             try:
-                record_award(account, "累计签到", name)
+                record_award(account, "累计签到", name, url=use_url)
             except Exception as e:
                 log.debug("领奖台账写入失败: %s", e)
         time.sleep(random.uniform(1, 2))

@@ -151,3 +151,61 @@ def test_post_sets_idempotency_header_on_draw():
     assert seen["url"] == cmcc_bill26.API + cmcc_bill26.P_DRAW
     assert seen["headers"]["Idempotency-Key"] == "abc123"
     assert seen["headers"]["login-check"] == "1"
+
+
+def test_activate_sign_prize_uses_component_and_returns_prize():
+    seen = []
+
+    class Resp:
+        def __init__(self, data):
+            self._data = data
+
+        def json(self):
+            return self._data
+
+    def fake_get(url, headers=None, timeout=None):
+        seen.append(url)
+        if "diyActivity/info/1126121356" in url:
+            return Resp({"code": "SUCCESS", "data": {
+                "playMethodInfos": [{"actPlayMethod": {"componentId": "YhBAT90-0CdD6RFzzk5E"}}]}})
+        if "lotterySafely/YhBAT90-0CdD6RFzzk5E" in url:
+            return Resp({"code": "SUCCESS", "data": [{
+                "prizeName": "第23天200MB日包流量券",
+                "useUrl": "https://touch.10086.cn/i/mobile/mycoupons.html"}]})
+        raise AssertionError(url)
+
+    s = SimpleNamespace(get=fake_get)
+    name = cmcc_sign.activate_sign_prize(
+        s, "https://wx.10086.cn/qwhdhub/diy-client/1126121356?A_C_CODE=cobifWncju")
+    assert name == "第23天200MB日包流量券"
+    assert len(seen) == 2
+
+
+def test_claim_task_awards_activates_need_activate_prize():
+    status = {"accumulateTaskInfo": [{"id": "313017", "lackDay": None, "status": None}]}
+    resp = {"code": "SUCCESS", "msg": "成功", "data": {
+        "prizeName": "23签200MB日包(需激活)",
+        "useUrl": "https://wx.10086.cn/qwhdhub/diy-client/1126121356?A_C_CODE=cobifWncju"}}
+
+    class FakeResp:
+        def json(self):
+            return resp
+
+    s = mock.Mock()
+    s.post.return_value = FakeResp()
+    with mock.patch.object(cmcc_sign, "activate_sign_prize",
+                           return_value="第23天200MB日包流量券") as act, \
+            mock.patch.object(cmcc_sign, "record_award") as rec, \
+            mock.patch.object(cmcc_sign.time, "sleep"):
+        lines = cmcc_sign.claim_task_awards(s, "https://wx.10086.cn/", status,
+                                            account="13800001234")
+    act.assert_called_once()
+    assert "已激活" in lines[0] and "第23天200MB日包流量券" in lines[0]
+    rec.assert_called_once()
+    assert rec.call_args.args[2] == "第23天200MB日包流量券"
+
+
+def test_need_activate_coupon_is_ignored_until_activated():
+    import common
+    assert common.classify_award("23签200MB日包(需激活)")["ignored"] is True
+    assert common.classify_award("第23天200MB日包流量券")["ignored"] is False

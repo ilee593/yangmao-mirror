@@ -8,6 +8,7 @@
 """
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -150,6 +151,9 @@ def test_cached_json_reloads_even_if_size_is_same(tmp_path):
     p.write_text('{"n":1}', encoding="utf-8")
     assert dashboard._cached_json(p, {}) == {"n": 1}
     p.write_text('{"n":2}', encoding="utf-8")             # 同样长度，只有 mtime 变
+    # 部分 Windows 文件系统 mtime 精度只有 1 秒；显式把 mtime 推后，避免同刻写入命中旧缓存
+    st = p.stat()
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 2_000_000_000))
     assert dashboard._cached_json(p, {}) == {"n": 2}
 
 
