@@ -214,17 +214,21 @@ class TestRunAllRouting(unittest.TestCase):
         剩余次数 0 → 2（2026-11-22 实测）。
         """
         cmds = self._run(["--platform", "all", "--luck", "--dry-run"])
-        self.assertEqual([Path(c[1]).name for c in cmds],
-                         ["cmcc_sign.py", "cmcc_fj.py", "cmcc_luck.py"])
-        conf = Path(cmds[1][3])
-        self.assertEqual(cmds[-1][2:], ["--key", conf.stem, "--dry-run"])
-        self.assertNotIn("--no-tasks", cmds[-1])
+        # 三个顶层任务现在并发执行，启动顺序不固定
+        self.assertEqual(sorted(Path(c[1]).name for c in cmds),
+                         ["cmcc_fj.py", "cmcc_luck.py", "cmcc_sign.py"])
+        bass = next(c for c in cmds if Path(c[1]).name == "cmcc_fj.py")
+        luck = next(c for c in cmds if Path(c[1]).name == "cmcc_luck.py")
+        conf = Path(bass[3])
+        self.assertEqual(luck[2:], ["--key", conf.stem, "--dry-run"])
+        self.assertNotIn("--no-tasks", luck)
 
     def test_luck_can_turn_off_add_count_tasks(self):
         """「设置」里取消勾选后必须真的不刷，否则开关是假的。"""
         cmds = self._run(["--platform", "all", "--luck", "--dry-run"],
                          policy={"bass": {}, "luck": True, "luck_tasks": False})
-        self.assertIn("--no-tasks", cmds[-1])
+        luck = next(c for c in cmds if Path(c[1]).name == "cmcc_luck.py")
+        self.assertIn("--no-tasks", luck)
 
     def test_top_level_switches_are_not_read_from_bass_section(self):
         """luck / xunbao 是顶层开关，早先从 policy["bass"] 里取，永远走默认 True。"""
@@ -403,6 +407,7 @@ run_all._apply_sign_stats(
     '@@RESULT {"plat":"qwhd","today_signed":true,"sign_days":2}',
 )
 assert "dashboard" not in sys.modules
+assert "task_runner" not in sys.modules
 assert os.environ == before
 """
             subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env,
@@ -418,7 +423,7 @@ assert os.environ == before
 
 @unittest.skipUnless(HAS_CRYPTO, "需要 pycryptodome")
 class TestXxlExitCode(unittest.TestCase):
-    def _run(self, limit, ends, times=2):
+    def _run(self, limit, ends, times=2, auto_times=False, stamina=4):
         calls = {"n": 0}
         state = {"level": 10}
 
@@ -436,7 +441,7 @@ class TestXxlExitCode(unittest.TestCase):
         def fake_get_json(s, path, params=None):
             if path == "indexInfo":
                 return {"code": "0000", "data": {"gameLevel": state["level"],
-                                                "physicalPower": 4, "gold": 0}}
+                                                "physicalPower": stamina, "gold": 0}}
             return {"code": "0000", "data": {}}
 
         fake_time = types.SimpleNamespace(sleep=lambda *_: None,
@@ -447,6 +452,8 @@ class TestXxlExitCode(unittest.TestCase):
             cfg.write_text(json.dumps({"bearer_token": "x" * 36}), encoding="utf-8")
             argv = ["cmcc_xiaoxiaole.py", "--config", str(cfg),
                     "--times", str(times), "--gap", "0"]
+            if auto_times:
+                argv.append("--auto-times")
             # record_award 必须挡住：这条用例会造一个「500MB月包券」，
             # 不拦的话每跑一次测试就往真实台账（gui_data/awards.json）里
             # 塞一条假到账，今天「已得流量」会凭空虚高 500MB。
@@ -519,6 +526,14 @@ class TestXxlExitCode(unittest.TestCase):
 
     def test_token_expired_is_one(self):
         self.assertEqual(self._run({"code": "401"}, [{"code": "0000"}]), 1)
+
+    def test_token_expired_with_auto_times_and_zero_stamina_is_one(self):
+        """实测回归：401 死号在 --auto-times 下被空 indexInfo 的体力 0 提前
+        判成「体力已用完」soft_stop，退出码 0，被 run_all 亮成 ✓。"""
+        rc = self._run({"code": "401", "msg": "未登陆"}, [{"code": "0000"}],
+                       auto_times=True, stamina=0)
+        self.assertEqual(rc, 1)
+        self.assertIn("token 失效（401）", self.output.getvalue())
 
     def test_gateway_block_is_one(self):
         limit = {"code": "0000", "data": {"playToken": "t"}}
@@ -957,7 +972,7 @@ class TestDashboardGuards(unittest.TestCase):
             (d / "luck_state.json").write_text(_json.dumps({"9999": {"x": 1}, "8888": {"x": 2}}), encoding="utf-8")
             (d / "daily_state.json").write_text(_json.dumps({"9999": {"x": 1}}), encoding="utf-8")
             with _mock.patch.object(dashboard, "BASE", root), \
-                 _mock.patch.object(dashboard, "_data_dir", lambda: d):
+                 _mock.patch.dict(os.environ, {"CMCC_DASHBOARD_DATA": str(d)}):
                 r = dashboard.do_action({"action": "account_delete", "file": "configs/9999.json"})
             self.assertTrue(r["ok"], r)
             self.assertFalse(conf.exists())
@@ -1019,6 +1034,27 @@ class TestStructuredResults(unittest.TestCase):
                          {"a": 2})
         self.assertIsNone(common.parse_result("没有结果行"))
         self.assertIsNone(common.parse_result("@@RESULT {坏 json"))
+
+    def test_deeply_nested_json_keeps_existing_fallbacks(self):
+        # CPython 的 JSON 解码器还有独立于 sys.getrecursionlimit() 的 C 层限制。
+        depth = 10_000
+        deep_json = "[" * depth + "]" * depth
+        with self.assertRaises(RecursionError):
+            json.loads(deep_json)
+        self.assertIsNone(common.parse_result("@@RESULT " + deep_json))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "runs.json"
+            path.write_text(deep_json, encoding="utf-8")
+            with mock.patch.dict(os.environ, {"CMCC_DASHBOARD_DATA": tmp}):
+                self.assertEqual(dashboard.load_runs(), [])
+                self.assertIsNone(dashboard.load_json(path))
+                self.assertEqual(dashboard._cached_json(path, {"fallback": True}),
+                                 {"fallback": True})
+            buf = io.StringIO()
+            with redirect_stdout(buf), self.assertRaises(SystemExit) as exc:
+                common.load_config(path)
+            self.assertEqual(exc.exception.code, 1)
+            self.assertIn("配置文件解析失败", buf.getvalue())
 
     def test_qwhd_parser_prefers_json_over_log_text(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -2541,6 +2577,12 @@ class TestUsabilityFixes(unittest.TestCase):
 
     # ---- 忙 / 停止 / 错误文案 ----
 
+    def test_dashboard_reexports_the_shared_task_runner(self):
+        self.assertIs(dashboard.TaskRunner, task_runner.TaskRunner)
+        self.assertIs(dashboard.RUNNER, task_runner.RUNNER)
+        self.assertIs(dashboard.append_run, task_runner.append_run)
+        self.assertEqual(dashboard.RUNNER._data_root(), dashboard._data_root())
+
     def test_busy_action_names_the_running_task(self):
         class BusyRunner:
             running = True
@@ -2773,6 +2815,25 @@ class TestUsabilityFixes(unittest.TestCase):
             r2 = dashboard.TaskRunner(path)
             self.assertEqual([l["line"] for l in r2.logs], ["▶ 签到", "✓ 今日已签"])
             self.assertEqual(r2.seq, 2, "seq 要接着往上数，前端靠它增量拉取")
+
+    def test_console_log_read_keeps_undecodable_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "console.log"
+            path.write_bytes(b"\xff\xfe")
+            runner = dashboard.TaskRunner(path)
+            self.assertEqual(runner.logs_since(0), [])
+            self.assertEqual(path.read_bytes(), b"\xff\xfe")
+
+    def test_console_log_truncate_keeps_replayed_rows_on_write_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "console.log"
+            path.write_text('{"t":"1","line":"saved"}\n', encoding="utf-8")
+            err = OSError("write denied")
+            with mock.patch.object(Path, "write_text", side_effect=err), \
+                    mock.patch.object(task_runner, "_swallow") as swallow:
+                runner = dashboard.TaskRunner(path)
+            self.assertEqual(runner.logs_since(0), [{"seq": 1, "t": "1", "line": "saved"}])
+            swallow.assert_called_once_with("log.truncate", err)
 
     def test_console_log_trimmed_on_start(self):
         import tempfile

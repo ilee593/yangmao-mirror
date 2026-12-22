@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """后台任务运行器：全局单任务槽 + 日志缓冲 + 子进程生命周期。
 
-从 dashboard.py 抽出来的，目的是让控制台入口只负责 HTTP 路由与页面数据。
-模块里不留任何 dashboard 的引用（否则循环 import），数据目录由构造参数注入。
+数据目录默认由平台层解析，构造独立实例时也可以注入。
 """
 
 import contextlib
@@ -64,7 +63,7 @@ class TaskRunner:
         elif timeout > threading.TIMEOUT_MAX:
             timeout = self.DEFAULT_STEP_TIMEOUT
         self._step_timeout_seconds = timeout
-        # 子进程 cwd 落在数据根目录；由 dashboard 构造 RUNNER 时注入。
+        # 子进程 cwd 落在数据根目录。
         self._data_root = data_root or dashboard_data_root
         # 日志落盘：控制台重启后「日志」页还能看到上次跑的输出，
         # 不然今天跑了十几次，打开日志页却是一整块空白。
@@ -77,7 +76,7 @@ class TaskRunner:
             return
         try:
             lines = self._persist.read_text(encoding="utf-8").splitlines()[-self.LOG_KEEP:]
-        except Exception:
+        except (OSError, ValueError):
             return
         rows = []
         for raw in lines:
@@ -95,7 +94,7 @@ class TaskRunner:
         try:
             self._persist.write_text(
                 "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
-        except Exception as e:
+        except (OSError, ValueError) as e:
             _swallow("log.truncate", e)
 
     def push(self, line: str):
@@ -284,3 +283,7 @@ class TaskRunner:
 
 # 兼容出口：老代码按模块级常量引用（dashboard.DEFAULT_STEP_TIMEOUT）。
 DEFAULT_STEP_TIMEOUT = TaskRunner.DEFAULT_STEP_TIMEOUT
+
+_console_dir = dashboard_data_dir()
+_console_dir.mkdir(parents=True, exist_ok=True)
+RUNNER = TaskRunner(_console_dir / "console.log")

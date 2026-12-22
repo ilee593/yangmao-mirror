@@ -50,7 +50,7 @@ from requests.adapters import HTTPAdapter
 
 import region
 from common import (_swallow, app_base, assert_safe_url, atomic_write_json,
-                    emit_result, load_global_settings, load_json,
+                    emit_result, file_lock, load_global_settings, load_json,
                     notify as _common_notify, record_award, setup_utf8, update_json)
 
 # ---------------------------------------------------------------- 常量
@@ -76,6 +76,10 @@ class LegacyTLSAdapter(HTTPAdapter):
     def init_poolmanager(self, *args, **kwargs):
         ctx = ssl.create_default_context()
         ctx.set_ciphers("DEFAULT@SECLEVEL=1")
+        # h.app.coc 等旧网关还会要求不安全的重协商。Python 3.12+ 暴露了常量，
+        # 3.11 及以下没有这个名字，但 OpenSSL 的 SSL_OP_LEGACY_SERVER_CONNECT
+        # 就是 0x4，直接置位同样有效（3.11 + OpenSSL 3.0 实测可用）。
+        ctx.options |= getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
         kwargs["ssl_context"] = ctx
         return super().init_poolmanager(*args, **kwargs)
 
@@ -185,6 +189,19 @@ def save_jwt_cache(cfg: Config, jwt: str | None):
 
 
 def exchange_session(cfg: Config, *, use_jwt_cache=True) -> tuple[requests.Session, str]:
+    """走 SSO 换取活动会话；同一账号的 jwt 缓存读写按账号串行。
+
+    jwt 缓存是「读旧→换新→写回」的链。qwhd / 漳州翻卡 / 周三充值 / 秒杀
+    可能并行跑同一账号，若同时换票，后写的旧链可能盖掉新 jwt，之后再续期
+    就会失败。这里按账号加文件锁，把整段换票串行化。
+    """
+    if not use_jwt_cache:
+        return _exchange_session_impl(cfg, use_jwt_cache=False)
+    with file_lock(jwt_cache_file(cfg), timeout=300):
+        return _exchange_session_impl(cfg, use_jwt_cache=True)
+
+
+def _exchange_session_impl(cfg: Config, *, use_jwt_cache=True) -> tuple[requests.Session, str]:
     """走 SSO 换取活动会话（QWHD_SESSION_TOKEN 落在 session cookie 里）。
 
     返回 (session, referer)。referer 是带 token 的活动页地址，后续 API 都要带。
@@ -527,7 +544,7 @@ def notify(cfg: Config, title: str, detail: str):
 # ---------------------------------------------------------------- 主流程
 
 def run(cfg: Config, dry_run: bool, claim: bool, tasks: bool = False, games: bool = False,
-        login_only: bool = False) -> int:
+        login_only: bool = False, lingxi: bool = False, bill26: bool = False) -> int:
     today = datetime.now().strftime("%Y%m%d")
 
     # 重建会话的兜底：第一次失败若是会话问题，重建后再试一次
@@ -641,6 +658,38 @@ def run(cfg: Config, dry_run: bool, claim: bool, tasks: bool = False, games: boo
                 except Exception as e:
                     lines.append(f"[拓展活动] 失败: {e}")
 
+    # 灵犀福利官每日打卡：卡片 token 每天变，拿不到就只记一行，不影响主签到。
+    # --games 默认带上；也可以单独 --lingxi。
+    if games or lingxi:
+        try:
+            import cmcc_lingxi
+        except ImportError:
+            if lingxi:
+                lines.append("[灵犀] 未找到 cmcc_lingxi.py，已跳过")
+        else:
+            try:
+                for line in cmcc_lingxi.run_lingxi(cfg, dry_run, s=s, referer=referer):
+                    log.info("[灵犀] %s", line)
+                    lines.append(f"[灵犀] {line}")
+            except Exception as e:
+                lines.append(f"[灵犀] 失败: {e}")
+
+    # 2026 年度通信人设（hlwyxhdhub bill26）：用独立的 HLWHD 会话抽完当天券数。
+    # --games 默认带上；也可以单独 --bill26。失败只记一行，不影响主签到。
+    if games or bill26:
+        try:
+            import cmcc_bill26
+        except ImportError:
+            if bill26:
+                lines.append("[年度人设] 未找到 cmcc_bill26.py，已跳过")
+        else:
+            try:
+                for line in cmcc_bill26.run(cfg, dry_run):
+                    log.info("[年度人设] %s", line)
+                    lines.append(f"[年度人设] {line}")
+            except Exception as e:
+                lines.append(f"[年度人设] 失败: {e}")
+
     res["tasks"] = 0 if dry_run else int(task_counter["done"])
     summary = "\n".join(lines)
     log.info("\n%s", summary)
@@ -658,7 +707,11 @@ def main() -> int:
     parser.add_argument("--tasks", action="store_true",
                         help="顺带完成签到页 AI豆任务（需 cmcc_extra.py）")
     parser.add_argument("--games", action="store_true",
-                        help="跑拓展活动：周六游戏中心/追剧/抽话费页的打卡+任务+抽奖（需 cmcc_extra.py）")
+                        help="跑拓展活动：周六游戏中心/追剧/抽话费页的打卡+任务+抽奖（需 cmcc_extra.py；默认带灵犀福利官与年度通信人设）")
+    parser.add_argument("--lingxi", action="store_true",
+                        help="跑灵犀福利官每日打卡（--games 默认已带；需 cmcc_lingxi.py）")
+    parser.add_argument("--bill26", action="store_true",
+                        help="跑 2026年度通信人设抽奖（--games 默认已带；需 cmcc_bill26.py）")
     parser.add_argument("--delay", type=int, default=0, metavar="N", help="启动前随机延迟 0~N 秒")
     parser.add_argument("--login-only", action="store_true",
                         help="只建立会话并续期 jwt，不签到（用于定时保活）")
@@ -684,7 +737,8 @@ def main() -> int:
 
     try:
         return run(cfg, dry_run=args.dry_run, claim=args.claim,
-                   tasks=args.tasks, games=args.games, login_only=args.login_only)
+                   tasks=args.tasks, games=args.games, login_only=args.login_only,
+                   lingxi=args.lingxi, bill26=args.bill26)
     except Exception as e:
         # 默认只打一行人话，不刷一屏 traceback；--debug 才输出完整调用栈
         if args.debug:

@@ -148,6 +148,8 @@ ACTIVITIES = {
     "wed": {"name": "周三充值日"},
     "seckill": {"name": "秒杀"},
     "satisfaction": {"name": "满意度"},
+    "lingxi": {"name": "灵犀福利官"},
+    "bill26": {"name": "2026年度通信人设"},
     # 福建移动（BASS：wap.fj.10086.cn / app.fmcc.com.cn）
     "bass": {"name": "福建活动", "provinces": FUJIAN},
     "cut": {"name": "福建砍价", "provinces": FUJIAN},

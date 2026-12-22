@@ -54,7 +54,8 @@ def test_run_all_skips_wip_and_runs_stable(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(run_all, "run_luck", lambda *a, **k: called.append("luck") or [])
     run_all.main()
     # 漳州翻卡已放开并进 all，但这个号没识别出地区，地市活动不盲试、不起子进程
-    assert called == ["qwhd", "bass", "luck"]
+    # 平台/活动现在并发执行，顺序不再固定；集合一致且都被调用到即可
+    assert sorted(called) == ["bass", "luck", "qwhd"]
     out = capsys.readouterr().out
     assert "全球通" in out and "优惠专区抽奖" not in out and out.count("开发中") == 1
     assert "地市活动" in out and "漳州" in out

@@ -328,7 +328,9 @@ class TestPolicyAppliesToScheduledRun(unittest.TestCase):
         captured = []
 
         def fake_run_script(script, conf, args, timeout, name="", idx=0, total=0, **_kw):
-            captured.append(list(args))
+            # 平台/活动现在并发执行，captured[0] 可能是 luck；这里只取 BASS 的参数
+            if script.name == "cmcc_fj.py":
+                captured.append(list(args))
             return (conf.stem, True, 1.0, "ok")
 
         with tempfile.TemporaryDirectory() as tmp:

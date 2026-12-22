@@ -40,6 +40,7 @@
 | 一起消消乐 | 每次读取真实关卡再上报；自动做金币任务换体力 | 每天约 5 点体力 + 金币兑换 |
 | 环闽寻宝记 | 投骰子走棋盘 + 藏宝阁开箱 + 多号互助力换骰子 | 流量包 / 话费券 |
 | 拓展活动三合一 | 周六游戏中心 / 追剧领福利 / 全民掼蛋挑战赛 | 游戏币抽奖 / 流量券 |
+| 2026年度通信人设 | `cmcc_bill26.py`：换 hlwyxhdhub 会话 → 生成年度报告 → 用完抽奖券（`entry`/`prepare`/`draw`，`--games` 默认带上）；`cmcc_bill26_match.py` 多号互填暗号（双方各 +1 券，每天 1 次） | 流量日包兑换券 / iPhone 等 |
 | 手气红包拆包 | `cmcc_redpacket.py`：查分享码 + 小程序渠道多号互拆 | 流量日包（需微信抓一次小程序包） |
 | **AI豆苗养成记** | `cmcc_doumi.py`：移动爱购签到 + 浏览/分享任务 + 逐条领取阳光值；付费/真实操作类自动跳过 | 阳光值（攒满兑视频会员/话费券/流量券） |
 | 🚧 全球通签到 | `cmcc_qqt.py`：qqt 每日签到 + 严格条件补签（只补服务端明确标记可补、taskId 齐全的日期） | 签到奖励 / 补签 |
@@ -624,6 +625,9 @@ python pull_token_phone.py --save     # Android Termux
 ├── cmcc_satisfaction.py    全国满意度2026 评价送流量（点引导 → 评分 → 抽奖 → 入账）
 ├── qqt_endpoints.py        全球通接口台账：已实现 / 需蜂窝网络 / 需 root 手机逆向 / 走不通
 ├── cmcc_extra.py           qwhdhub 拓展活动模块
+├── cmcc_bill26.py          2026年度通信人设（hlwyxhdhub bill26 抽奖）
+├── cmcc_bill26_match.py    2026年度通信人设多号互填暗号（reportId）
+├── cmcc_lingxi.py          灵犀福利官每日打卡
 ├── cmcc_fj.py              BASS 签到 + 喂养 + 每日奖励 + 流量银行 + 福袋
 ├── cmcc_xiaoxiaole.py      消消乐
 ├── cmcc_luck.py            优惠专区转盘抽奖（加次数任务 + 抽完次数）

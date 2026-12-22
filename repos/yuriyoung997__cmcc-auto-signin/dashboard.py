@@ -48,10 +48,9 @@ import webauth
 from cmcc_platform.paths import dashboard_data_dir, dashboard_data_root
 from stats_store import (  # noqa: F401 - 兼容出口：dashboard.update_stats 等旧调用继续可用
     STATS_LOCK, TODAY, _apply_bass_result, _apply_qwhd_result,
-    _parse_bass_legacy, _parse_qwhd_legacy, bump_daily,
+    _parse_bass_legacy, _parse_qwhd_legacy, bump_daily, delete_stats,
     parse_bass_output, parse_qwhd_output, parse_seckill_output, update_stats,
 )
-from task_runner import DEFAULT_STEP_TIMEOUT, TaskRunner, append_run  # noqa: F401 - 对外的兼容出口
 
 # PyInstaller 冻结后 __file__ 指向临时解压目录，BASE 改用 exe 所在目录（项目根）
 if getattr(sys, "frozen", False):
@@ -313,7 +312,7 @@ def _cached_json(p, default=None, copy=True):
         val = json.loads(p.read_text(encoding="utf-8"))
     except FileNotFoundError:
         val = default if default is not None else {}
-    except (OSError, ValueError):
+    except Exception:
         # 占用/权限/写了一半：本次回退默认值，但不缓存，下次轮询重读
         val = default if default is not None else {}
         ok = False
@@ -358,7 +357,7 @@ def load_stats() -> dict:
 def load_runs() -> list:
     try:
         return json.loads((_data_dir() / "runs.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except Exception:
         return []
 
 
@@ -387,7 +386,7 @@ def efficiency() -> dict:
 def load_json(p: Path):
     try:
         return json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except Exception:
         return None
 
 
@@ -461,10 +460,8 @@ def parse_luck_output(_key: str, text: str):
 # ======================================================================
 # 后台任务运行器（全局单任务，日志缓冲 + 完成回调解析）
 # ======================================================================
-# TaskRunner 与 DEFAULT_STEP_TIMEOUT 由 task_runner 模块提供，这里只是持有实例。
-
-_data_dir().mkdir(parents=True, exist_ok=True)
-RUNNER = TaskRunner(_data_dir() / "console.log", data_root=_data_root)
+# 在原来的初始化位置导入，共用 task_runner 中的单个实例和控制台日志。
+from task_runner import DEFAULT_STEP_TIMEOUT, RUNNER, RUNS_LOCK, TaskRunner, append_run  # noqa: E402,F401
 
 
 def py(*args):
@@ -1160,11 +1157,7 @@ def _act_account_delete(body, accts):
 
     # 3) stats：平台前缀 + 无前缀两种都清
     try:
-        def _drop_stats(d):
-            for k in (stats_key(plat, key), stats_key("qwhdhub", key),
-                      stats_key("BASS", key), key):
-                d.pop(k, None)
-        update_json(_data_dir() / "stats.json", _drop_stats, default={})
+        delete_stats(plat, key)
     except Exception as exc:
         _swallow("account_delete.stats", exc)
 
@@ -1593,7 +1586,8 @@ def build_state():
 # 到账流水的「来源」属于哪张卡。全国签到那边只有签到奖品和签到有礼的每周秒杀，
 # 其余（养成、转盘、消消乐、寻宝）都走福建 bass 鉴权。认不出的新来源归福建，
 # 因为新加的活动脚本基本都是福建那套。
-QWHD_SOURCES = ("每日签到", "累计签到", "每周秒杀", "游戏币", "追剧领福利", "次数", "掼蛋次数")
+QWHD_SOURCES = ("每日签到", "累计签到", "每周秒杀", "游戏币", "追剧领福利", "次数", "掼蛋次数",
+                "2026年度通信人设")
 
 
 def award_platform(source) -> str:

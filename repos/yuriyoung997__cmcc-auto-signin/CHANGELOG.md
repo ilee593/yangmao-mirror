@@ -2,6 +2,14 @@
 
 按版本倒序记录。版本号与 git tag 一致；控制台左下角显示当前版本，点它可检查更新。
 
+## v1.8.0 (2026-12-22)
+
+- **灵犀福利官每日打卡**：新增 `cmcc_lingxi.py`，用灵犀聊天卡片里的 `lingxi_sign_token` 调 `diyFinishClockIn` 打卡。`--games` 默认带上，也可 `--lingxi` 单独跑，或 `--har` 从抓包重放。兼容 Python 3.11 旧网关 TLS 重协商、补 `sdkAppkey` 请求头、按星期兜底频道名（`MONDAY_ACTIVITY`…`SUNDAY_ACTIVITY`），已打卡时识别为成功；token 缓存按完整账号哈希隔离。
+- **2026年度通信人设（`bill26`）**：新增 `cmcc_bill26.py`，用 hlwyxhdhub 会话调 `entry` / `prepare` / `draw`（每次带新 `Idempotency-Key`）用完当天抽奖券，中奖记入到账台账并归到全国签到卡。新增 `cmcc_bill26_match.py` 多号互填暗号（`match` + `ackEvent`），按人设互补配对，每天最多成功 1 次；`run_all --games` 在 2 个以上账号时先互填再跑 qwhd，券当轮可抽。`region.ACTIVITIES` 与策略包登记 `lingxi` / `bill26`。
+- **顶层并行调度**：`run_all.py` 互不依赖的平台与活动并发执行（顶层 6、子进程全局上限 8），寻宝仍等转盘/消消乐跑完；`--delay` 保持串行错峰；各任务输出缓冲后整块打印。同一账号的 `exchange_session()` 按账号加文件锁，避免并行换票覆盖 jwt 缓存。
+- **消消乐 401 误报修复**：token 失效时不再被 `--auto-times` 当成「体力已用完」返回成功，改为明确失败并标记凭证失效。
+- **策略包**：登记 `lingxi` / `bill26`，新增灵犀频道映射参数；发布 v2 签名策略包。
+
 ## v1.7.0 (2026-12-11)
 
 - **以后活动小改不再发新版。** 活动开关、起止日期、地区和已支持的参数通过签名策略包更新。新增功能、关键修复或兼容性变动仍会发布新版。本版内置验签公钥，旧版需先升级才能接收策略包。

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": 1,
+  "version": 2,
   "issued_at": "",
   "note": "内置登记表的初始副本",
   "activities": {
@@ -81,6 +81,19 @@
       "provinces": [
         "591"
       ]
+    },
+    "lingxi": {
+      "name": "灵犀福利官",
+      "enabled": true,
+      "params": {
+        "channels": {
+          "追剧视频日": "SUNDAY_ACTIVITY"
+        }
+      }
+    },
+    "bill26": {
+      "name": "2026年度通信人设",
+      "enabled": true
     },
     "zhangzhou": {
       "name": "山海漳州翻卡",

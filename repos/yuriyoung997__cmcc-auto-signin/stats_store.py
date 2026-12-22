@@ -5,7 +5,7 @@ import threading
 from datetime import datetime
 
 from cmcc_platform.paths import dashboard_data_dir
-from common import parse_result, seed_platform_stats, update_json
+from common import parse_result, seed_platform_stats, stats_key, update_json
 
 
 TODAY = lambda: datetime.now().strftime("%Y-%m-%d")
@@ -52,6 +52,15 @@ def bump_daily(key: str, flow_mb: float = 0, tasks: int = 0, feeds: int = 0):
             a["feeds_total"] = a.get("feeds_total", 0) + feeds
     with STATS_LOCK:
         update_json(dashboard_data_dir() / "stats.json", mutate)
+
+
+def delete_stats(plat: str, key: str):
+    """清除删号时对应的平台键和旧版裸键。"""
+    def mutate(stats):
+        for k in (stats_key(plat, key), stats_key("qwhdhub", key),
+                  stats_key("BASS", key), key):
+            stats.pop(k, None)
+    update_json(dashboard_data_dir() / "stats.json", mutate, default={})
 
 
 def _apply_qwhd_result(key: str, r: dict):

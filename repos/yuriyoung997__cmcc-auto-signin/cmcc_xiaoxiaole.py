@@ -359,6 +359,11 @@ def main() -> int:
         coin_summary = (coin_res or {}).get("_summary") or {}
 
     lim0 = show_limit(s)
+    if str(lim0.get("code")) == "401" or "未登陆" in str(lim0.get("msg") or ""):
+        # 必须在游戏循环前拦住：--auto-times 读到空数据时体力为 0，会先命中
+        # 「体力已用完」的 soft_stop 并以退出码 0 结束，把一个 401 死号报成成功。
+        print("  token 失效（401），请更新该号 bearer_token。")
+        return 1
     lim0_d = lim0.get("data") or {}
     today_play = lim0_d.get("todayPlayCount")
     reached_limit = bool(lim0_d.get("reachedLimit"))

@@ -21,6 +21,7 @@ run_all.py —— 多账号批量运行器
 
 import argparse
 import datetime
+import io
 import json
 import os
 import random
@@ -30,7 +31,7 @@ import subprocess
 import sys
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 import region
@@ -425,6 +426,10 @@ PLATFORMS = {
 }
 
 MAX_WORKERS = 4
+# 平台/活动之间的并发度；子进程总数另有全局上限，避免顶层并行后进程爆炸。
+MAX_PARALLEL_JOBS = 6
+MAX_RUNNING_SCRIPTS = MAX_WORKERS * 2
+_RUN_SCRIPT_SLOTS = threading.BoundedSemaphore(MAX_RUNNING_SCRIPTS)
 
 
 def _known_regions() -> dict:
@@ -600,8 +605,9 @@ def run_script(script: Path, conf: Path, args: list, timeout: int,
         # 强制子进程的 stdout/stderr 用 UTF-8，和脚本里的 setup_utf8() 一致。
         env = dict(os.environ)
         env["PYTHONIOENCODING"] = "utf-8"
-        res = subprocess.run(cmd, capture_output=True, text=True, env=env,
-                             encoding="utf-8", errors="replace", timeout=timeout)
+        with _RUN_SCRIPT_SLOTS:
+            res = subprocess.run(cmd, capture_output=True, text=True, env=env,
+                                 encoding="utf-8", errors="replace", timeout=timeout)
         out = (res.stdout or "").strip()
         err = (res.stderr or "").strip()
         ok = res.returncode == 0
@@ -1032,6 +1038,125 @@ def run_luck(dry_run: bool, tasks: bool = True) -> list:
     return results
 
 
+def run_bill26_match(dry_run: bool) -> list:
+    """2026 年度通信人设：configs/ 下多号互填暗号（一次子进程处理全部账号）。"""
+    script = script_path("cmcc_bill26_match.py")
+    if not script.is_file():
+        print("缺少 cmcc_bill26_match.py，跳过年度人设互填")
+        return []
+    args = ["--dry-run"] if dry_run else []
+    cmd = child_cmd(script, *args)
+    t0 = time.time()
+    ok = False
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=180)
+        out = (res.stdout or "").strip()
+        err = (res.stderr or "").strip()
+        if out:
+            print(out)
+        if err and res.returncode != 0:
+            print(err)
+        ok = res.returncode == 0
+    except subprocess.TimeoutExpired:
+        print("年度人设互填超时，跳过")
+    except Exception as e:  # noqa: BLE001
+        print(f"年度人设互填异常：{e}")
+    return [("bill26_match", "年度人设互填", ok, round(time.time() - t0, 1))]
+
+
+class _ThreadLocalStdout:
+    """并行任务期间按线程收拢 print，任务结束后再由主线程整块输出。"""
+
+    def __init__(self, base):
+        self._base = base
+        self._local = threading.local()
+
+    def bind(self, buf):
+        self._local.buf = buf
+
+    def unbind(self):
+        self._local.buf = None
+
+    def _target(self):
+        return getattr(self._local, "buf", None) or self._base
+
+    def write(self, text):
+        return self._target().write(text)
+
+    def flush(self):
+        flush = getattr(self._target(), "flush", None)
+        if flush:
+            flush()
+
+    def isatty(self):
+        return False
+
+    def fileno(self):
+        return self._base.fileno()
+
+    def __getattr__(self, name):
+        return getattr(self._base, name)
+
+
+def _run_jobs(jobs, deps=None, *, results=None, max_workers=MAX_PARALLEL_JOBS):
+    """并发跑互不依赖的顶层任务，返回 {任务名: 结果列表}。
+
+    jobs: [(任务名, 无参函数)]；deps: {任务名: 必须先完成的任务名集合}。
+    每个任务的 stdout 先收进自己的缓冲区，完成后由主线程整块打印，
+    避免多个平台/活动的日志交错。
+    """
+    if results is None:
+        results = {}
+    if not jobs:
+        return results
+    deps = {name: set(ds) for name, ds in (deps or {}).items()}
+    pending = dict(jobs)
+    done_names = set()
+    base_stdout = sys.stdout
+    proxy = _ThreadLocalStdout(base_stdout)
+
+    def worker(fn):
+        buf = io.StringIO()
+        proxy.bind(buf)
+        try:
+            return fn(), buf.getvalue()
+        finally:
+            proxy.unbind()
+
+    sys.stdout = proxy
+    try:
+        workers = max(1, min(int(max_workers or 1), len(jobs)))
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            futures = {}
+            while pending or futures:
+                for name in [n for n in pending if deps.get(n, set()) <= done_names]:
+                    fn = pending.pop(name)
+                    futures[ex.submit(worker, fn)] = name
+                if not futures:
+                    # 依赖指向了未提交的任务或出现环：兜底直接跑，不能卡死
+                    for name, fn in list(pending.items()):
+                        pending.pop(name)
+                        futures[ex.submit(worker, fn)] = name
+                    if not futures:
+                        break
+                finished, _ = wait(list(futures), return_when=FIRST_COMPLETED)
+                for fut in finished:
+                    name = futures.pop(fut)
+                    try:
+                        value, text = fut.result()
+                    except Exception as e:  # noqa: BLE001  单个任务异常不拖垮其它任务
+                        print(f"[{name}] 任务异常：{e}")
+                        value, text = [], ""
+                    if text:
+                        sys.stdout.write(text)
+                    results[name] = value or []
+                    done_names.add(name)
+    finally:
+        sys.stdout = base_stdout
+    return results
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -1272,7 +1397,12 @@ def main():
     # 天天打卡同理：和砍价共用一张短寿命 Bearer，只有显式 --fj-clock 才跑。
     if args.fj_clock and "fjclock" not in keys:
         keys.append("fjclock")
-    results = []
+    jobs = []
+    deps = {}
+    results_by_job = {}
+
+    def add_job(name, fn):
+        jobs.append((name, fn))
 
     for key in keys:
         from features import blocked
@@ -1320,39 +1450,69 @@ def main():
             print(f"[{p['name']}] 没有地区对得上的账号（活动限{region.scope_label(key)}），跳过")
             continue
 
-        print("\n" + "=" * 66)
-        print(f" {p['name']}   {len(confs)} 个账号")
-        print("=" * 66)
-
         scheduled_feed = {"feed_policy": pol, "feed_args": feed_args} if feed_args else {}
-        results.extend(run_platform(key, confs, args.dry_run,
-                                    extra_map[key], args.delay, **scheduled_feed))
+
+        def run_platform_job(key=key, p=p, confs=confs,
+                             scheduled_feed=scheduled_feed):
+            print("\n" + "=" * 66)
+            print(f" {p['name']}   {len(confs)} 个账号")
+            print("=" * 66)
+            return run_platform(key, confs, args.dry_run,
+                                extra_map[key], args.delay, **scheduled_feed)
+
+        add_job(f"platform:{key}", run_platform_job)
 
     if args.luck:
-        results.extend(run_luck(args.dry_run, tasks=luck_tasks))
+        add_job("luck", lambda: run_luck(args.dry_run, tasks=luck_tasks))
 
     if args.xxl:
         xxl_pol = policy.get("xxl") or {}
-        results.extend(run_xxl(args.dry_run, args.xxl_times,
-                               args.xxl_auto_times or bool(xxl_pol.get("auto_times", False))))
+        add_job("xxl", lambda: run_xxl(
+            args.dry_run, args.xxl_times,
+            args.xxl_auto_times or bool(xxl_pol.get("auto_times", False))))
 
-    # 寻宝放在转盘 / 消消乐之后：它的加骰子任务里有「参与天天大转盘」「参与一起消消乐」，
-    # 只有这两件事**真做过**才允许上报换骰子，失败时宁可少拿也不空报。
+    # 寻宝要等转盘 / 消消乐跑完：它的加骰子任务里有「参与天天大转盘」
+    # 「参与一起消消乐」，只有这两件事**真做过**才允许上报换骰子，失败时宁可少拿也不空报。
     # 注意两个计划任务是分开的：11:45 只跑消消乐，每小时只跑寻宝（xxl=False），
     # 所以消消乐的「做过」不能只看本轮 results，还要读当天状态文件（mark_xxl_ran 写的）。
+    # 其余平台/活动互不依赖，由 _run_jobs 并发执行。
     if args.xunbao:
-        luck_accounts = [name for key, name, ok, _sec in results if key == "luck" and ok]
-        results.extend(run_xunbao(args.dry_run, tasks=args.xunbao_tasks,
-                                  mutual=args.xunbao_mutual, luck_accounts=luck_accounts))
+        deps["xunbao"] = {name for name in ("luck", "xxl")
+                          if any(job_name == name for job_name, _ in jobs)}
+
+        def run_xunbao_job():
+            luck_accounts = [name for key, name, ok, _sec
+                             in results_by_job.get("luck", [])
+                             if key == "luck" and ok]
+            return run_xunbao(args.dry_run, tasks=args.xunbao_tasks,
+                              mutual=args.xunbao_mutual, luck_accounts=luck_accounts)
+
+        add_job("xunbao", run_xunbao_job)
 
     if args.seckill:
-        results.extend(run_seckill(args.dry_run, args.seckill_at))
+        add_job("seckill", lambda: run_seckill(args.dry_run, args.seckill_at))
 
     if args.wed:
-        results.extend(run_wed(args.dry_run))
+        add_job("wed", lambda: run_wed(args.dry_run))
 
     if args.voucher:
-        results.extend(run_voucher(args.dry_run))
+        add_job("voucher", lambda: run_voucher(args.dry_run))
+
+    # 年度人设多号互填暗号：--games 时 configs/ 有两个以上账号才跑；
+    # 排在 qwhd 前面，让互填得到的抽奖券在同一轮 bill26 抽奖里用上。
+    if ((args.games or args.games_only)
+            and any(job_name == "platform:qwhd" for job_name, _ in jobs)):
+        qdir = PLATFORMS["qwhd"]["dir"]
+        if len(account_configs(qdir)) >= 2:
+            add_job("bill26_match", lambda: run_bill26_match(args.dry_run))
+            deps["platform:qwhd"] = {"bill26_match"}
+
+    # --delay 的语义是错峰少并发：保持原来的串行节奏，其它情况并发跑。
+    _run_jobs(jobs, deps, results=results_by_job,
+              max_workers=1 if args.delay else MAX_PARALLEL_JOBS)
+    results = []
+    for name, _fn in jobs:
+        results.extend(results_by_job.get(name) or [])
 
     if not results:
         print("\n没有任何账号被执行。")

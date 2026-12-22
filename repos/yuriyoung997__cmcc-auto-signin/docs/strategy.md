@@ -9,7 +9,7 @@
 | `starts` / `ends` | 开放的起止日期（北京时间，`YYYY-MM-DD`，当天都算开着）；延期、提前结束都改这里 |
 | `provinces` / `cities` | 适用地区：省份 3 位编码（591 = 福建），地市带 0 的区号（0596 = 漳州）；两个都空 = 全国 |
 | `name` | 显示名 |
-| `params` | 活动专用参数，只认 `strategy.PARAMS` 里登记过的；目前有漳州翻卡的活动页地址 `url`（只能是 `https://wx.10086.cn/qwhdhub/flipcard/...`） |
+| `params` | 活动专用参数，只认 `strategy.PARAMS` 里登记过的；目前有漳州翻卡的活动页地址 `url`（只能是 `https://wx.10086.cn/qwhdhub/flipcard/...`）和灵犀福利官的卡片频道映射 `channels`（卡片 topText → channelName，新活动日补一行即可） |
 
 包里**只有数据**：程序不会执行包里的任何东西，也不认识新活动。要接全新逻辑的活动，还是得发新版 exe。
 

@@ -92,9 +92,25 @@ def _url(hosts: set[str], prefix: str) -> Callable[[Any], str]:
     return check
 
 
+def _channels(value: Any) -> dict[str, str]:
+    """灵犀福利官的卡片频道映射：卡片 topText → channelName。"""
+    if not isinstance(value, dict) or len(value) > 64:
+        raise PackError("channels 必须是对象（最多 64 项）")
+    out: dict[str, str] = {}
+    for k, v in value.items():
+        if not isinstance(k, str) or not k.strip() or len(k) > 40 or _LINE_CTRL.search(k):
+            raise PackError("channels 的键必须是 1~40 字的单行文字")
+        if not isinstance(v, str) or not re.fullmatch(r"[A-Za-z0-9_]{1,40}", v):
+            raise PackError(f"channels[{k!r}] 的值只能是字母、数字、下划线（1~40 字）")
+        out[k] = v
+    return out
+
+
 PARAMS: dict[str, dict[str, Callable[[Any], Any]]] = {
     # 漳州翻卡：活动页地址（activityId / A_C_CODE / channelId 都在里面），换期只改这一行
     "zhangzhou": {"url": _url({"wx.10086.cn"}, "/qwhdhub/flipcard/")},
+    # 灵犀福利官：卡片 topText → channelName；新活动日在这里补一行即可
+    "lingxi": {"channels": _channels},
 }
 
 _ACT_KEYS = {"name", "enabled", "provinces", "cities", "starts", "ends", "params"}

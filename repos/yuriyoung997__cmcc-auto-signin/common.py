@@ -39,7 +39,7 @@ def app_base() -> Path:
 BASE = app_base()
 
 # 程序版本号。发版时与 git tag（v1.x）保持一致；控制台据此对比 GitHub 最新 Release。
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 
 # 移动端 UA，部分接口会对桌面 UA 直接返回异常
 UA_MOBILE = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) "
@@ -438,7 +438,7 @@ def is_paid_pack(text, size_mb=None) -> bool:
         return False
     try:
         price = float(m.group(1))
-    except ValueError:
+    except Exception:
         return False
     if price <= 0:
         return False
@@ -470,7 +470,7 @@ def parse_fee_yuan(text) -> float:
     v = m.group(2) or m.group(1)
     try:
         return round(float(v), 2)
-    except ValueError:
+    except Exception:
         return 0.0
 
 
@@ -767,7 +767,7 @@ def load_config(path, required=(), template="config.example.json"):
         sys.exit(1)
     try:
         cfg = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
+    except Exception as e:
         print(f"配置文件解析失败：{path}\n  {e}")
         sys.exit(1)
     missing = [k for k in required if not cfg.get(k)]
@@ -1253,7 +1253,7 @@ class RotatingLog:
             try:
                 day = f.name[len(stem) + 1:].rsplit(".", 1)[0]
                 age = (today - date.fromisoformat(day)).days
-            except ValueError as e:
+            except Exception as e:
                 _swallow("log.archive.date", e)
                 continue
             if age >= self.keep:
@@ -1341,7 +1341,8 @@ def parse_result(text):
         if line.startswith(RESULT_MARK):
             try:
                 obj = json.loads(line[len(RESULT_MARK):])
-            except ValueError:
+            except Exception:
+                # 过深嵌套也视为无效结果，JSON 解码器会抛 RecursionError。
                 return None
             return obj if isinstance(obj, dict) else None
     return None
