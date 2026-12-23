@@ -9,7 +9,8 @@
 - **有效期实测：至少 20.6 小时仍在存活**（fj1 于 11-19 11:13 抓取，
   11-20 07:46 实测 `code=0000` 依然有效；fj2 于 11-19 23:34 抓取，
   11-20 07:46 仍有效，已存活 8.2 小时）
-  → BASS 是本项目里**寿命最长、最不需要频繁抓包**的凭证
+  → BASS 是本项目里**寿命最长、最不需要频繁抓包**的凭证。过期后可用官方 App 原生
+  **短信验证码登录**的新鲜窗口双出刷新（见下方「换票接口」与 README 短信登录章节），或重抓 HAR 导入
 - **多个子服务共用同一套 bass 鉴权**：`bass-cultivateGameServer`（养成）、
   `bass-commonActServer`（流量银行）、`bass-preferentialAreaServer`（抽奖）
   用同一个 token 都能调通
@@ -19,25 +20,33 @@
   不是同一把钥匙权限不同。详见下面「优惠专区抽奖 → 手气红包拆包」段的对照表——
   拿分享码用 APP token、拆包只能用小程序 token，不可互换。
 
-### 换票接口（实测可用，但依赖已失效的上游 token）
+### 换票接口（2026-12-23 实测：短信登录新鲜窗口可换出）
 
-BASS 的 bearer 并不是 App 直接下发的，而是**用 App 的「航眼 token」换来的**：
+BASS Bearer 可以用 App 的登录态换出来，但**只认刚刚完成官方 App 短信验证码登录后的几分钟新鲜窗口**：
 
 ```
-POST /bass-applet-authServer/auth/loginByHangYan
-{"appId":26,"timestamp":<13位毫秒>,"openId":"1231","token":"YZsidssolg<40位hex>"}
-→ {"code":"0000","data":{"bind":true,"token":"<36位UUID>","phone":"138****3239","userId":"..."}}
+1) 短信登录（cmcc_sms_login.py）：sendMsgLoginNew → uamthreenetworklogin/login
+   → 新 app_token（JSESSIONID/UID/ticketID）
+2) openidAndUnionidCreate  POST /biz-orange/MPCA/account/openidAndUnionidCreate
+   {"cellNum":"<完整11位真号>","appId":"3998516324156551"} → rspBody.openId（32位，现取现用）
+3) getBigNetToken          POST /leadeon-abilityopen-biz/BN/obtainToken/getBigNetToken
+   {"sourceid":"028002","appId":"3998516324156551",
+    "url":"https://3998516324156551.h5app.10086.cn/index.html#pages/index/index",
+    "cellNum":"<完整11位真号>"} → rspBody.token = YZsidssolg…（42位一次性 SSO）
+4) loginByHangYan          POST https://wap.fj.10086.cn/bass-applet-authServer/auth/loginByHangYan
+   {"appId":26,"timestamp":<13位毫秒>,"openId":"<第2步的新 openId>","token":"<第3步 SSO>"}
+   → code=0000 success=true data.token=<36位 BASS Bearer>
+5) 用 index_info 只读验票（401 才是失效）
 ```
 
-航眼 token 来自中国移动 App 的 `p.10086.cn/wap/v1/entrance/login`（`authToken` 字段）。
-
-**实测结论（2026-11-20 07:46）**：
-- 拿 11-19 抓的航眼 token 去换 → `code=1001`，**失败**（航眼 token 本身已过期）
-- 拿**现有的有效 bearer** 调 `auth/pageInit` → `code=0000`，返回同一个 token，`bind:true`
-  → 说明 bearer 可以自我续命，只要它还活着就一直有效
-
-**结论**：换票路径本身是通的，但航眼 token 比 bearer 短命，
-所以**长期仍以「HAR 导入 bearer」为主**；换票接口目前无法独立于抓包使用。
+**关键坑（务实结论）**：
+- `reqBody.cellNum` 必须传**完整 11 位真实手机号**；传脱敏号（`184****3239`）会回「尊敬的用户，由于一段时间内您未进行任何操作，为保证账号安全，请重新登录」。HAR 90/95 里解出来的是真号，之前「要传脱敏号」的结论是误读。
+- `loginByHangYan` 的 `openId` 用第 2 步**现取的** `openId`，不要固定用 HAR 里的旧值 `"1231"`；`appId` 固定 26。
+- 新鲜窗口很短：实测登录后 +4 分钟、+12 分钟可换出；隔 2.5 小时即使每 15 分钟 `refreshSession` 都成功也失败——`refreshSession` 不延长这个窗口。窗口内必须**先换 BASS 再写盘/做别的**，错过只能重新短信登录。
+- 外层请求体用 `x-qen=2` 标准 AES-CBC 即可，不需要 qen=14；LN 登录域与 COC 域都需要 Python 3.12+ 的 `LegacyTLSAdapter`（`OP_LEGACY_SERVER_CONNECT`）。
+- 若同号没有 `configs_fj/<同名>.json`，短信登录只会更新全国 `app_token`，BASS 换取结果不算部分成功；部分成功（全国 OK / BASS 失败）时控制台会明确标黄提示重登或 HAR 兜底。
+- 平时的 `refreshSession` 只能保活全国 `app_token`，不能用来换 BASS Bearer；旧的 `p.10086.cn/wap/v1/entrance/login` 航眼 token 路线（2026-11-20 验证）上游票寿命短，不能独立于抓包长期使用。
+- 手机一键登录（Termux `pull_token_phone.py`，见文末）换出的也是 BASS 凭证；与上述短信登录双出互不冲突。
 
 ---
 
@@ -508,7 +517,7 @@ dailyCheckInStatus=1 → doClockIn{key}（成功返回 2/3/5）
 | 换票口 | 入参票位置 | 换出的 Bearer 用于 |
 |---|---|---|
 | `auth/pageInit`（appId 0） | `body.sso.token` | `bass-commonAreaServer`（打卡） |
-| `auth/loginByHangYan`（appId 26, openId 1231） | `body.token` | `bass-preferentialAreaServer` / `commonActServer` / `equityServer` |
+| `auth/loginByHangYan`（appId 26） | `body.token` | `bass-preferentialAreaServer` / `commonActServer` / `equityServer`（2026-12-23 更正：`openId` 用 `openidAndUnionidCreate` 现取值，旧 HAR 里写死的 `1231` 不要复用） |
 
 两者格式相同（`YZsidssolg<40hex>`），换票后都要用 `data.bind=true` 才可用。
 `cmcc_cut.har_credentials()` 现在按抓包时间取「换票响应里新签发」的那张 token：

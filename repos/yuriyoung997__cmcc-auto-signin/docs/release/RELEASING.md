@@ -63,18 +63,18 @@
 3. **发布前检查**（建议在审批界面前完成）：
    - `summary` 作业成功，`SHA256SUMS.txt` 回读校验通过；
    - `RELEASE_BODY.md` 的平台表里 Beta 标记正确；
-   - 版本号三处一致（tag / `common.py` VERSION / CHANGELOG）。
+   - 版本号三处一致（tag / `common.py` VERSION / CHANGELOG）；版本号允许三段 `X.Y.Z` 或四段 `X.Y.Z.W`（如 `1.8.0.1`）。
 
 ## 5. 版本发布步骤
 
-1. 改 `common.py` 的 `VERSION = "X.Y.Z"`；
-2. 在 `CHANGELOG.md` 顶部加 `## vX.Y.Z (YYYY-MM-DD)` 段落；
-3. 本地跑 `python tools/check_version.py --tag vX.Y.Z` 与 `python -m pytest -q`；
+1. 改 `common.py` 的 `VERSION = "X.Y.Z"`（或四段 `X.Y.Z.W`）；
+2. 在 `CHANGELOG.md` 顶部加 `## vX.Y.Z (YYYY-MM-DD)` 或 `## vX.Y.Z.W (YYYY-MM-DD)` 段落；
+3. 本地跑 `python tools/check_version.py --tag vX.Y.Z`（或 `vX.Y.Z.W`）与 `python -m pytest -q`；
 4. 提交并推送分支（不要提交 main）；
-5. 合并后打 tag 并推送：`git tag vX.Y.Z && git push origin vX.Y.Z`；
+5. 合并后打 tag 并推送：`git tag vX.Y.Z && git push origin vX.Y.Z`（四段版本同理）；
 6. 在 Actions 的 release run 里确认所有构建 artifact 成功；
 7. 需要正式发布时，Actions → release → Run workflow：
-   - `tag`: `vX.Y.Z`
+   - `tag`: `vX.Y.Z`（或 `vX.Y.Z.W`）
    - `publish`: ✅
    - `push_docker`: 按需
 8. 在 `release` environment 等待人工审批，通过后才会创建 Release / 推送镜像。

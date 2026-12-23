@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "发布标签（vX.Y.Z）；留空则使用当前 ref 名"
+        description: "发布标签（vX.Y.Z 或 vX.Y.Z.W）；留空则使用当前 ref 名"
         required: false
         default: ""
       ref:

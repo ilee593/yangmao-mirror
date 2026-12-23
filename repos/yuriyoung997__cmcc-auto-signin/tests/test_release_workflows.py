@@ -332,9 +332,10 @@ class VersionScriptTest(unittest.TestCase):
     def test_parse_tag_accepts_strict_versions(self):
         self.assertEqual(self.mod.parse_tag("v1.5.4"), "1.5.4")
         self.assertEqual(self.mod.parse_tag(" v10.0.12 "), "10.0.12")
+        self.assertEqual(self.mod.parse_tag("v1.8.0.1"), "1.8.0.1")
 
     def test_parse_tag_rejects_other_forms(self):
-        for bad in ("1.5.4", "v1.5", "v1.5.4-beta", "release-1.5.4", "v1.5.4.1"):
+        for bad in ("1.5.4", "v1.5", "v1.5.4-beta", "release-1.5.4", "v1.5.4.1.2"):
             with self.assertRaises(self.mod.VersionError, msg=bad):
                 self.mod.parse_tag(bad)
 

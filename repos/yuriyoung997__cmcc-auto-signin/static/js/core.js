@@ -1,7 +1,7 @@
 export const store={
   state:null,
   logSeq:0,
-  activePage:'dash',
+  activePage:'workspace',
   lastRunning:false,
   pendingSchedRefresh:false,
 };
@@ -13,6 +13,7 @@ export const hooks={
   navTo:()=>{},
   renderNavBadges:()=>{},
   refreshSched:async()=>{},
+  closeDrawer:()=>{},
 };
 
 export function registerHooks(h){Object.assign(hooks,h);}
@@ -33,7 +34,7 @@ export function setTone(el,tone){
   if(tone)node.classList.add('tone-'+tone);
 }
 
-export const TITLES={dash:'总览',token:'凭证与账号',bass:'福建活动',seckill:'秒杀抢券',games:'拓展活动',sched:'定时任务',logs:'日志',settings:'设置'};
+export const TITLES={workspace:'工作台',activities:'活动中心',insights:'收益与日志',settings:'自动化与设置'};
 export const PLAT_CN={qwhdhub:'全国签到',BASS:'福建活动'};
 // 实测 appToken 寿命 90~135 分钟；超过窗口未验证不能再当现时有效展示。BASS 按天走给足余量。
 export const TOKEN_TTL_MIN={qwhdhub:135,BASS:1560};
@@ -204,11 +205,13 @@ export function clearErr(){const b=$('errBox');if(b){b.classList.remove('on');se
 // ---------------- 弹层模态：背景 inert（Tab 走不出去，鼠标也点不到） ----------------
 // aria-modal="true" 只是声明，DOM 上要真的拦住才成立：背景加 inert 后既不可聚焦也不响应点击。
 // 确认框（z-index 130）叠在详情弹层（100）之上时，详情弹层本身也要一并 inert。
+// 背景区：外壳 + 底部日志 dock。账号详情抽屉（右侧）同样算模态层，打开时背景一并 inert。
 const _MODAL_BG=['.shell','#logDrawer'];
 function syncInert(){
   const cfmOn=!!($('cfmModal')&&$('cfmModal').classList.contains('on'));
   const modalOn=!!($('modal')&&$('modal').classList.contains('on'));
-  _MODAL_BG.forEach(sel=>{const el=document.querySelector(sel);if(el)el.toggleAttribute('inert',cfmOn||modalOn);});
+  const drawerOn=!!($('drawerScrim')&&$('drawerScrim').classList.contains('on'));
+  _MODAL_BG.forEach(sel=>{const el=document.querySelector(sel);if(el)el.toggleAttribute('inert',cfmOn||modalOn||drawerOn);});
   const m=$('modal');if(m)m.toggleAttribute('inert',cfmOn);
 }
 
@@ -259,6 +262,7 @@ export function closeModal(){
   const prev=_modalPrevFocus;_modalPrevFocus=null;
   if(prev&&typeof prev.focus==='function'&&document.contains(prev)){try{prev.focus();}catch(_){}}
 }
+export function syncModalInert(){syncInert();}
 
 // ---------------- 外观弹出层：主题切换 + rem 根字号缩放 ----------------
 export function closeAppear(){
@@ -323,12 +327,14 @@ export function initCoreUi(){
     if(e.key==='Escape'){
       if($('cfmModal')&&$('cfmModal').classList.contains('on'))closeCfm(false);
       else if($('modal')&&$('modal').classList.contains('on'))closeModal();
+      else if($('drawerScrim')&&$('drawerScrim').classList.contains('on'))hooks.closeDrawer();
       else closeAppear();
     }
   });
   document.addEventListener('click',e=>{
     if(e.target&&e.target.id==='modal')closeModal();
     if(e.target&&e.target.id==='cfmModal')closeCfm(false);
+    if(e.target&&e.target.id==='drawerScrim')hooks.closeDrawer();
     const pop=$('appearPop');
     if(pop&&pop.classList.contains('on')&&(!e.target||!e.target.closest||!e.target.closest('.popwrap'))){
       closeAppear();
@@ -344,7 +350,7 @@ export const TASK_ACTIONS=new Set([
 ]);
 
 export function setBusy(running,label){
-  document.querySelectorAll('.content .btn, .topbar .btn').forEach(b=>{
+  document.querySelectorAll('.content .btn, .topbar .btn, .drawer .btn').forEach(b=>{
     if(b.hasAttribute('data-nobusy'))return;
     b.disabled=!!running;
   });

@@ -65,57 +65,45 @@ with sync_playwright() as p:
 
     has_acct = page.evaluate("()=>(__cmcc.state.raw_accounts||[]).length>0")
     check("待办条有内容", page.eval_on_selector("#todoBox", "e=>e.innerText.trim().length") > 10)
-    check("KPI 五张", page.eval_on_selector_all("#sumbar .kpi", "e=>e.length") == 5)
+    check("4 格 KPI", page.eval_on_selector_all("#metricsHost .metric", "e=>e.length") == 4)
     check("定时任务表已建", page.eval_on_selector_all("#schedBox .stab tbody tr", "e=>e.length") == 4)
     if has_acct:
-        check("账号卡渲染", page.eval_on_selector_all("#cards .acct", "e=>e.length") >= 1)
-        check("卡片带数据时间", "数据截至" in page.inner_text("#cards"))
+        check("账号卡片渲染", page.eval_on_selector_all("#phoneHost .pcard", "e=>e.length") >= 1)
+        check("卡片带数据时间", "上次运行" in page.inner_text("#phoneHost"))
         check("账号表已建", page.eval_on_selector_all("#acctBox tbody tr", "e=>e.length") >= 1)
     else:
         check("空状态给出下一步", "新建账号" in page.inner_text("#todoBox"))
-    # 到账台账：用户只看「到手多少流量」，这里必须真渲染出数字而不是空白
-    check("到账台账汇总只留今日两项", page.eval_on_selector_all("#awSum .cell", "e=>e.length") == 2)
-    check("顶部 KPI 保留本月口径",
-          "本月已得流量" in page.inner_text("#sumbar") and "本月已得话费" in page.inner_text("#sumbar"))
-    check("台账不再重复本月口径",
-          "本月已得流量" not in page.inner_text("#awSum") and "本月已得话费" not in page.inner_text("#awSum"))
-    check("台账有今日口径", "今日已得流量" in page.inner_text("#awSum"))
-    check("台账未出现充值类券", "充值9.9折" not in page.inner_text("#awTab"))
-    # 信息层级：账号状态排在到账台账前面
-    order = page.evaluate("""()=>['cards','awTab','runtab'].map(id=>{
-        const e=document.getElementById(id);return e?e.getBoundingClientRect().top:-1;})""")
-    check("总览区块顺序正确", order[0] <= order[1] < order[2], order)
-    # 台账折叠 / 筛选：只改前端状态，不触发任何任务
-    total = page.evaluate("()=>((__cmcc.state.awards||{}).recent||[]).length")
-    shown = page.eval_on_selector_all("#awTab tr", "e=>e.length")
-    check("台账默认折叠为 8 条", shown <= 9, "rows=%d total=%d" % (shown - 1, total))
-    btn_shown = page.eval_on_selector("#awMoreBtn", "e=>getComputedStyle(e).display!=='none'")
-    check("展开按钮按数据量显隐", btn_shown == (total > 8), "total=%d" % total)
-    if total > 8:
-        page.click("#awMoreBtn")
-        check("展开后显示全部", page.eval_on_selector_all("#awTab tr", "e=>e.length") == total + 1)
-        check("按钮变为收起", "收起" in page.inner_text("#awMoreBtn"))
-        page.click("#awMoreBtn")
-        check("收起后恢复 8 条", page.eval_on_selector_all("#awTab tr", "e=>e.length") == 9)
-    acct_opts = page.eval_on_selector_all("#awAcct option", "es=>es.map(e=>e.value)")
-    src_opts = page.eval_on_selector_all("#awSource option", "es=>es.map(e=>e.value)")
-    check("号码/来源筛选含全部项", acct_opts[:1] == [""] and src_opts[:1] == [""],
-          (acct_opts[:3], src_opts[:3]))
-    if total > 0:
-        picked = page.evaluate("""()=>{const r=((__cmcc.state.awards||{}).recent||[])[0];
-            return r&&r.account?r.account:'';}""")
-        if picked:
-            page.select_option("#awAcct", picked)
-            expect = page.evaluate("a=>((__cmcc.state.awards||{}).recent||[]).filter(r=>r.account===a).length", picked)
-            got = page.eval_on_selector_all("#awTab tr", "e=>e.length")
-            check("按号码筛选生效", min(got - 1, 8) == min(expect, 8), "got=%d expect=%d" % (got - 1, expect))
-            page.select_option("#awAcct", "")
     page.screenshot(path=str(OUT / "shot_dash.png"), full_page=True)
 
+    # 到账台账：默认仅本月 + 合并视图；来源/号码/类型筛选可用；不出现未同步的「待兑」
+    page.click('nav button[data-p="insights"]')
+    page.wait_for_selector('#ledgerTable tbody tr', state='attached', timeout=20000)
+    page.wait_for_timeout(300)
+    hint = page.inner_text("#ledgerHint")
+    check("台账默认本月合并", "仅本月" in hint and "合并" in hint, hint)
+    check("台账有数据行", page.eval_on_selector_all('#ledgerTable tbody tr', "e=>e.length") >= 1)
+    check("台账不出现待兑", "待兑" not in page.inner_text("#it-ledger"))
+    check("台账有号码/类型/来源筛选",
+          all(page.eval_on_selector(s, "e=>e.length") == 1
+              for s in ("#awFilterAcct", "#awFilterKind", "#awFilterSrc")))
+    check("台账有来源占比/小计/号码胶囊",
+          page.eval_on_selector_all("#awAcctChips .chip", "e=>e.length") >= 1
+          and page.eval_on_selector("#awSubSum", "e=>e.innerText.trim().length") > 10)
+    grouped = page.eval_on_selector_all('#ledgerTable tbody tr', "e=>e.length")
+    page.click('#awModeSeg button[data-mode="raw"]')
+    raw_n = page.eval_on_selector_all('#ledgerTable tbody tr', "e=>e.length")
+    check("逐条明细不少于合并组", raw_n >= grouped, "raw=%d group=%d" % (raw_n, grouped))
+    page.click('#awModeSeg button[data-mode="group"]')
+    page.click('#awScopeSeg button[data-scope="all"]')
+    page.wait_for_timeout(200)
+    check("切近 600 条提示更新", "近 600 条" in page.inner_text("#ledgerHint"))
+    page.click('#awScopeSeg button[data-scope="month"]')
+    page.wait_for_timeout(200)
+    page.screenshot(path=str(OUT / "shot_ledger.png"), full_page=True)
+
     check("侧边栏已移除独立消消乐", page.eval_on_selector_all('nav button[data-p="xxl"]', "e=>e.length") == 0)
-    for key, title in [("token", "凭证与账号"), ("bass", "福建活动"),
-                       ("seckill", "秒杀抢券"), ("games", "拓展活动"),
-                       ("sched", "定时任务"), ("logs", "日志"), ("settings", "设置")]:
+    for key, title in [("workspace", "工作台"), ("activities", "活动中心"),
+                       ("insights", "收益与日志"), ("settings", "自动化与设置")]:
         page.click('nav button[data-p="%s"]' % key)
         page.wait_for_timeout(250)
         got = page.inner_text("#pageTitle")
@@ -123,7 +111,8 @@ with sync_playwright() as p:
     check("切页无 JS 错误", not errors, errors[:3])
 
     # 定时任务页：提示条不堆叠（连渲染 5 次）
-    page.click('nav button[data-p="sched"]')
+    page.click('nav button[data-p="settings"]')
+    page.click('#setTabs button[data-st="sched"]')
     page.evaluate("()=>{for(let i=0;i<5;i++)__cmcc.render();}")
     n = page.eval_on_selector_all("#schedBox .schedtip", "e=>e.length")
     check("提示条最多一条", n <= 1, "count=%d" % n)
@@ -140,8 +129,8 @@ with sync_playwright() as p:
     check("弹层可关闭", not page.eval_on_selector("#modal", "e=>e.classList.contains('on')"))
 
     # 新建账号：非法手机号必须被挡住，且不落盘
-    page.click('nav button[data-p="token"]')
-    page.click('button[data-act="open-new-account"]')
+    page.click('nav button[data-p="workspace"]')
+    page.click('#p-workspace button[data-act="open-new-account"]')
     page.wait_for_timeout(200)
     page.fill("#naPhone", "123")
     page.click('button[data-act="save-new-account"]')
@@ -152,7 +141,8 @@ with sync_playwright() as p:
     page.click('#modal .bh button')
 
     if has_acct:
-        page.click('#acctBox tbody tr:first-child button')
+        page.evaluate("()=>{const d=document.getElementById('acctPanel');if(d)d.open=true;}")
+        page.click('#acctBox tbody tr:first-child button[data-act="edit-account"]')
         page.wait_for_timeout(250)
         check("编辑弹层打开", page.eval_on_selector("#modal", "e=>e.classList.contains('on')"))
         check("手机号输入框存在", page.eval_on_selector_all("#eaPhone", "e=>e.length") == 1)
@@ -176,16 +166,16 @@ with sync_playwright() as p:
     check("空闲后恢复可点",
           page.eval_on_selector_all('.content .btn:not([data-nobusy])', "es=>es.every(e=>!e.disabled)"))
 
-    # 消消乐（已并入福建活动子标签）：关卡改为自动读取，展示参数、结果区与状态卡片
-    page.click('nav button[data-p="bass"]')
+    # 消消乐（活动中心子标签）：关卡改为自动读取，展示参数、结果区与状态卡片
+    page.click('nav button[data-p="activities"]')
     page.wait_for_timeout(150)
-    page.click('#bassTabs button[data-bt="xxl"]')
+    page.click('#actTabs button[data-at="xxl"]')
     page.wait_for_timeout(200)
     check("消消乐参数区显示自动读取", "关卡自动读取" in page.inner_text("#xxlParams"))
     check("不再保留手填关卡输入框", page.eval_on_selector_all("#xLevel", "e=>e.length") == 0)
     check("消消乐结果区存在", page.eval_on_selector_all("#xxlBox", "e=>e.length") == 1)
     check("消消乐状态卡片区存在", page.eval_on_selector_all("#xxlCards", "e=>e.length") == 1)
-    page.click('#bassTabs button[data-bt="all"]')
+    page.click('#actTabs button[data-at="manual"]')
 
     # 喂到用完：勾上就置灰轮数框，不用手填。
     # 「高级选项」默认折叠（details.bass-adv），先展开才能点到里面的 #bFeedAll / #bFeed
@@ -198,7 +188,7 @@ with sync_playwright() as p:
     page.uncheck("#bFeedAll")
     check("取消后轮数框恢复", not page.eval_on_selector("#bFeed", "e=>e.disabled"))
 
-    page.click('nav button[data-p="seckill"]')
+    page.click('#actTabs button[data-at="seckill"]')
     page.wait_for_timeout(200)
     check("秒杀结果区存在", page.eval_on_selector_all("#skBox", "e=>e.length") == 1)
     page.screenshot(path=str(OUT / "shot_seckill.png"), full_page=True)
@@ -267,7 +257,8 @@ with sync_playwright() as p:
           m.eval_on_selector("#taskPillTop", "e=>getComputedStyle(e).display") != "none")
     check("手机导航可横向滑动", m.eval_on_selector(".sidebar nav", "e=>e.scrollWidth>e.clientWidth"))
     m.screenshot(path=str(OUT / "shot_mobile.png"), full_page=True)
-    m.click('nav button[data-p="sched"]')
+    m.click('nav button[data-p="settings"]')
+    m.click('#setTabs button[data-st="sched"]')
     m.wait_for_selector("#schedBox .tablewrap", timeout=20000)
     m.wait_for_timeout(400)
     ow2 = m.evaluate("()=>({sw:document.documentElement.scrollWidth,iw:window.innerWidth})")

@@ -176,45 +176,67 @@ async function runOneTick() {
   }
 }
 
-test('1. pullState renders todo, 5 KPIs, account cards, ledger fold/filter', async () => {
+test('1. pullState renders v3 workspace metrics/cards and aggregated month ledger', async () => {
   resetEnv();
   store.state = null;
   await pullState();
 
   assert.ok(document.querySelector('#todoBox .todo'));
-  assert.equal(document.querySelectorAll('#sumbar .kpi').length, 5);
-  assert.equal(document.querySelector('#sumbar').textContent.includes('账号数'), false);
-  assert.equal(document.querySelectorAll('#cards .acct').length, 1);
+  assert.equal(document.querySelectorAll('#metricsHost .metric').length, 4);
+  const metricsTxt = document.getElementById('metricsHost').textContent;
+  for (const word of ['本月流量', '本日流量', '本月话费', '本日话费', '月包', '券包', '日包', '大额'])
+    assert.ok(metricsTxt.includes(word), '指标卡缺少 ' + word);
+  assert.equal(document.querySelectorAll('#phoneHost .pcard').length, 1);
+  assert.ok(document.getElementById('phoneHost').textContent.includes('138****1234'));
+  // 工作台卡片不再出现饲料余额（饲料只在活动中心）
+  assert.equal(document.getElementById('phoneHost').textContent.includes('饲料'), false);
+  assert.ok(document.querySelectorAll('#miniAwards .mini-row').length > 0);
 
-  // 8 data rows + 1 header row = 9
-  assert.equal(document.querySelectorAll('#awTab tr').length, 9);
-  const moreBtn = document.getElementById('awMoreBtn');
-  assert.equal(moreBtn.classList.contains('is-hidden'), false);
-  moreBtn.click();
-  assert.equal(document.querySelectorAll('#awTab tr').length, 11);
-  assert.equal(moreBtn.textContent, '收起');
-  moreBtn.click();
-  assert.equal(document.querySelectorAll('#awTab tr').length, 9);
+  // 到账台账默认仅本月 + 按天+号+来源合并（10 条流水 → 4 个合并组）
+  navTo('insights', 'ledger');
+  const hint = document.getElementById('ledgerHint').textContent;
+  assert.ok(hint.includes('仅本月'));
+  assert.ok(hint.includes('已按天+号+来源合并'));
+  assert.equal(document.querySelectorAll('#ledgerTable tbody tr').length, 2);
 
-  const awAcct = document.getElementById('awAcct');
-  awAcct.value = '13800001234';
-  awAcct.dispatchEvent(new Event('change', { bubbles: true }));
-  assert.equal(document.querySelectorAll('#awTab tr').length, 6); // 5 matching + 1 header
+  // 逐条明细：10 条；绝不出现「待兑」这类未同步状态
+  document.querySelector('#awModeSeg button[data-act="ledger-mode"][data-mode="raw"]').click();
+  assert.equal(document.querySelectorAll('#ledgerTable tbody tr').length, 10);
+  assert.equal(document.getElementById('ledgerTable').textContent.includes('待兑'), false);
+
+  // 切回合并且点号码胶囊筛选 138...1234（5 条流量流水合并为 1 行，小计 500MB）
+  document.querySelector('#awModeSeg button[data-act="ledger-mode"][data-mode="group"]').click();
+  const chip = document.querySelector('#awAcctChips button[data-phone="13800001234"]');
+  assert.ok(chip);
+  chip.click();
+  assert.equal(document.querySelectorAll('#ledgerTable tbody tr').length, 1);
+  const sub = document.getElementById('awSubSum').textContent;
+  assert.ok(sub.includes('500'));
+  assert.equal(document.getElementById('awFilterAcct').value, '13800001234');
+  assert.equal(document.getElementById('ledgerTable').textContent.includes('138****1234'), true);
 });
 
-test('2. nav buttons and bass subtabs switch active page and panels', () => {
+test('2. nav switches between four pages and activity subtabs', () => {
   resetEnv();
-  document.querySelector('nav button[data-p="bass"]').click();
-  assert.equal(document.getElementById('p-bass').classList.contains('on'), true);
-  assert.equal(document.querySelector('nav button[data-p="bass"]').getAttribute('aria-current'), 'page');
-  assert.ok(document.getElementById('pageTitle').textContent.endsWith('福建活动'));
+  assert.equal(document.querySelectorAll('nav button[data-p]').length, 4);
+  document.querySelector('nav button[data-p="activities"]').click();
+  assert.equal(document.getElementById('p-activities').classList.contains('on'), true);
+  assert.equal(document.querySelector('nav button[data-p="activities"]').getAttribute('aria-current'), 'page');
+  assert.ok(document.getElementById('pageTitle').textContent.endsWith('活动中心'));
 
-  document.querySelector('#bassTabs button[data-bt="manual"]').click();
-  const panels = [...document.querySelectorAll('#p-bass .panel[data-bass-group]')];
-  const hiddenCount = panels.filter((p) => p.classList.contains('bass-hidden')).length;
-  assert.equal(hiddenCount, panels.length - 1);
-  document.querySelector('#bassTabs button[data-bt="all"]').click();
-  assert.equal(panels.every((p) => !p.classList.contains('bass-hidden')), true);
+  const panels = [...document.querySelectorAll('#p-activities .panel[data-act-group]')];
+  assert.deepEqual(panels.map((p) => p.dataset.actGroup),
+    ['daily', 'manual', 'luck', 'xunbao', 'flowbank', 'xxl', 'seckill', 'extra']);
+  assert.equal(panels.filter((p) => !p.classList.contains('bass-hidden')).length, 1);
+  assert.equal(document.querySelector('#actTabs button[data-at="daily"]').getAttribute('aria-selected'), 'true');
+
+  document.querySelector('#actTabs button[data-at="manual"]').click();
+  assert.equal(document.querySelector('#p-activities .panel[data-act-group="manual"]').classList.contains('bass-hidden'), false);
+  assert.equal(document.querySelector('#p-activities .panel[data-act-group="daily"]').classList.contains('bass-hidden'), true);
+  // 旧入口兼容：navTo('xxl') 落到活动中心的消消乐 Tab
+  navTo('xxl');
+  assert.equal(document.getElementById('p-activities').classList.contains('on'), true);
+  assert.equal(document.querySelector('#p-activities .panel[data-act-group="xxl"]').classList.contains('bass-hidden'), false);
 });
 
 test('3. clicking qwhd-only run sends expected payload', async () => {
@@ -236,7 +258,7 @@ test('3. clicking qwhd-only run sends expected payload', async () => {
 
 test('4. run-all all requires confirm when dry unchecked, sends immediately when dry checked', async () => {
   resetEnv();
-  const btn = document.querySelector('#p-dash .ops button[data-act="run-all"][data-platform="all"]');
+  const btn = document.querySelector('#p-workspace .ops button[data-act="run-all"][data-platform="all"]');
   btn.click();
   assert.equal(document.getElementById('cfmModal').classList.contains('on'), true);
   assert.equal(apiCalls.length, 0);
@@ -268,19 +290,27 @@ test('4. run-all all requires confirm when dry unchecked, sends immediately when
   assert.equal(apiCalls[0].dry, true);
 });
 
-test('5. voucherRun top button and card button send voucher_run payload', async () => {
+test('5. voucherRun top button and drawer button send voucher_run payload', async () => {
   resetEnv();
-  document.querySelector('#p-dash .ops button[data-act="voucher-run"]').click();
+  document.querySelector('#p-workspace .ops button[data-act="voucher-run"]').click();
   assert.equal(document.getElementById('cfmModal').classList.contains('on'), true);
   document.getElementById('cfmOk').click();
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(apiCalls[0], { action: 'voucher_run', dry: 0 });
 
   apiCalls.length = 0;
-  document.querySelector('#cards button[data-act="voucher-run"][data-key="1234"]').click();
+  // 单号快捷领券入口移到了账号详情抽屉
+  document.querySelector('#phoneHost .pcard').click();
+  assert.equal(document.getElementById('drawerScrim').classList.contains('on'), true);
+  const vbtn = document.querySelector('#drBody button[data-act="dr-run"][data-kind="voucher"][data-key="1234"]');
+  assert.ok(vbtn);
+  vbtn.click();
+  assert.equal(document.getElementById('cfmModal').classList.contains('on'), true);
   document.getElementById('cfmOk').click();
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(apiCalls[0], { action: 'voucher_run', dry: 0, key: '1234' });
+  document.querySelector('#drawerScrim').click();
+  assert.equal(document.getElementById('drawerScrim').classList.contains('on'), false);
 });
 
 test('6. new account modal handles validation error and closes on success', async () => {
@@ -382,11 +412,11 @@ test('10. log filtering and setBusy button disabling', async () => {
   await pullLogs();
   assert.equal(document.getElementById('console').children.length, 2);
 
-  document.querySelector('#p-logs button[data-lvl="err"]').click();
+  document.querySelector('#it-logs button[data-lvl="err"]').click();
   assert.equal(document.getElementById('console').children.length, 1);
   assert.ok(document.getElementById('console').textContent.includes('票据已过期'));
 
-  document.querySelector('#p-logs button[data-lvl="all"]').click();
+  document.querySelector('#it-logs button[data-lvl="all"]').click();
   const lf = document.getElementById('logFilter');
   lf.value = '签到';
   lf.dispatchEvent(new Event('input', { bubbles: true }));
@@ -426,16 +456,14 @@ test('12. dynamic HTML strings are escaped and cannot inject elements', () => {
   assert.ok(document.getElementById('runtab').textContent.includes('<img id="xss-probe"'));
 });
 
-test('13. xxl merged into bass subtab with unified cards and merged badge', () => {
+test('13. xxl lives in the activity center tab with unified cards and merged badge', () => {
   resetEnv();
   assert.equal(document.querySelector('nav button[data-p="xxl"]'), null);
-  assert.equal(document.getElementById('nb-bass').classList.contains('warn'), true);
-  assert.equal(document.getElementById('bt-dot-xxl').classList.contains('on'), true);
+  assert.equal(document.getElementById('nb-activities').classList.contains('warn'), true);
+  assert.equal(document.getElementById('at-dot-xxl').classList.contains('on'), true);
 
-  document.querySelector('nav button[data-p="bass"]').click();
-  document.querySelector('#bassTabs button[data-bt="xxl"]').click();
-  const xxlPanel = document.querySelector('#p-bass .panel[data-bass-group="xxl"]');
-  assert.equal(xxlPanel.classList.contains('bass-hidden'), false);
+  navTo('xxl');
+  assert.equal(document.querySelector('#p-activities .panel[data-act-group="xxl"]').classList.contains('bass-hidden'), false);
   assert.ok(document.getElementById('xxlParams'));
   assert.ok(document.getElementById('xxlBox'));
 
@@ -449,18 +477,270 @@ test('13. xxl merged into bass subtab with unified cards and merged badge', () =
   assert.equal(det.open, false);
 });
 
-test('14. account list distinguishes global accounts with a GoTone badge', async () => {
+test('14. account list aggregates by phone into dual-slot rows and keeps the GoTone badge', async () => {
   resetEnv();
   navTo('token');
   await pullState();
+  // 两个配置同一个号码 → 聚合成一行，两格凭证槽
   const rows = document.querySelectorAll('#acctBox tbody tr');
-  assert.equal(rows.length, 2);
-  assert.equal(rows[0].querySelector('.badge.go').textContent, '全球通');
-  assert.equal(rows[1].children[2].querySelector('.badge').textContent, '普通');
+  assert.equal(rows.length, 1);
+  const cells = rows[0].querySelectorAll('td');
+  assert.equal(cells.length, 3);
+  assert.equal(cells[0].querySelector('.ph').textContent, '138****1234');
+  assert.equal(cells[1].querySelector('.badge.go').textContent, '全球通');
+  assert.ok([...cells[2].querySelectorAll('.badge')].some((b) => b.textContent === '普通'));
+  // 两格凭证槽都还在，且各带一个凭证状态徽章
+  assert.equal(cells[1].querySelectorAll('.cred-cell').length, 1);
+  assert.equal(cells[2].querySelectorAll('.cred-cell').length, 1);
+  assert.ok(cells[1].textContent.includes('1234.json'));
+  assert.ok(cells[2].textContent.includes('fj1234.json'));
+  // 旧契约：行内每个按钮都带 data-file，首个按钮仍是「编辑」
+  const btns = [...rows[0].querySelectorAll('button')];
+  assert.ok(btns.length >= 3);
+  assert.equal(btns.every((b) => !!b.dataset.file), true);
+  assert.equal(btns[0].dataset.act, 'edit-account');
 
   rows[0].querySelector('button[data-act="edit-account"]').click();
   assert.equal(document.getElementById('eaType').value, 'global');
   document.querySelector('#modal button[data-act="close-modal"]').click();
+  assert.equal(document.getElementById('modal').classList.contains('on'), false);
+});
+
+test('24. accounts without a phone fall back to file grouping, device metadata is never invented', () => {
+  resetEnv();
+  navTo('token');
+  store.state.raw_accounts = [
+    { key: 'nophone', file: 'configs/nophone.json', plat: 'qwhdhub', phone: '', token_state: 'filled', has_bark: false },
+    { key: 'shared1', file: 'configs/shared1.json', plat: 'qwhdhub', phone: '13800001111', token_state: 'filled', has_bark: false, device_group: 'A', device_model: 'iPhone11,6' },
+    { key: 'shared2', file: 'configs/shared2.json', plat: 'qwhdhub', phone: '13800002222', token_state: 'filled', has_bark: false, device_group: 'A', device_model: 'iPhone11,6' },
+  ];
+  render();
+  const rows = document.querySelectorAll('#acctBox tbody tr');
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].querySelector('.ph').textContent, '（未填手机号）');
+  // 没有设备元数据的行不能凭空出现设备标签
+  assert.equal(rows[0].querySelector('.dev-tag'), null);
+  const tags = [...document.querySelectorAll('#acctBox .dev-tag')].map((t) => t.textContent);
+  assert.equal(tags.length, 2);
+  assert.ok(tags.every((t) => t.includes('共用设备') && t.includes('iPhone11,6')));
+  // 态势条：设备分组按真实下发的数据算
+  const strip = document.getElementById('credStrip').textContent;
+  assert.ok(strip.includes('1'));
+  assert.ok(strip.includes('存在同设备'));
+  assert.equal(document.getElementById('acctNote').classList.contains('is-hidden'), false);
+
+  // 没有任何设备元数据时明说「待同步」
+  store.state.raw_accounts = [{ key: 'a', file: 'configs/a.json', plat: 'qwhdhub', phone: '13800001111', token_state: 'filled' }];
+  render();
+  assert.ok(document.getElementById('credStrip').textContent.includes('设备分组待同步'));
+  assert.equal(document.getElementById('acctNote').classList.contains('is-hidden'), true);
+});
+
+test('24b. sms modal warns about shared devices before logging in', () => {
+  resetEnv();
+  navTo('token');
+  store.state.raw_accounts = [
+    { key: 'shared1', file: 'configs/shared1.json', plat: 'qwhdhub', phone: '13800001111', token_state: 'filled', device_group: 'A', device_model: 'iPhone11,6' },
+    { key: 'shared2', file: 'configs/shared2.json', plat: 'qwhdhub', phone: '13800002222', token_state: 'filled', device_group: 'A', device_model: 'iPhone11,6' },
+  ];
+  render();
+  document.querySelector('#acctBox button[data-act="open-sms-login"][data-file="configs/shared2.json"]').click();
+  const body = document.getElementById('mBody').textContent;
+  assert.ok(body.includes('同设备会话冲突预警'));
+  assert.ok(body.includes('138****1111'));
+  assert.ok(body.includes('iPhone11,6'));
+  assert.ok(document.getElementById('mTitle').textContent.includes('尾号 2222'));
+  document.querySelector('#modal button[data-act="close-modal"]').click();
+  assert.equal(document.getElementById('modal').classList.contains('on'), false);
+});
+
+test('25. sms modal sends sms_send / sms_login payloads and shows errors in #mErr', async () => {
+  resetEnv();
+  navTo('token');
+  render();
+  const wait = () => new Promise((r) => setTimeout(r, 20));
+
+  document.querySelector('#acctBox button[data-act="open-sms-login"]').click();
+  assert.equal(document.getElementById('modal').classList.contains('on'), true);
+  const body = document.getElementById('mBody').textContent;
+  assert.ok(body.includes('138****1234'));
+  assert.ok(body.includes('一次登录同时更新全国'));
+  assert.ok(body.includes('错过需重登'));
+  assert.ok(body.includes('验证码不落盘'));
+  assert.ok(body.includes('同设备切号可能互踢'));   // 无设备元数据时的通用提示
+  const code = document.getElementById('smsCode');
+  assert.equal(code.getAttribute('inputmode'), 'numeric');
+  assert.equal(code.getAttribute('maxlength'), '6');
+  assert.equal(code.getAttribute('autocomplete'), 'off');
+
+  // 发码失败：弹层内报错，按钮保持可用
+  mockActionHandler = async () => ({ ok: false, err: '短信通道不可用' });
+  document.getElementById('smsSendBtn').click();
+  await wait();
+  assert.deepEqual(apiCalls.at(-1), { action: 'sms_send', config: '1234.json' });
+  assert.equal(document.getElementById('mErr').classList.contains('on'), true);
+  assert.ok(document.getElementById('mErr').textContent.includes('短信通道不可用'));
+  assert.equal(document.getElementById('smsSendBtn').disabled, false);
+
+  // 发码成功：60 秒倒计时，期间禁用
+  mockActionHandler = async () => ({ ok: true, msg: '已发送' });
+  document.getElementById('smsSendBtn').click();
+  await wait();
+  assert.equal(apiCalls.at(-1).action, 'sms_send');
+  assert.equal(document.getElementById('smsSendBtn').disabled, true);
+  assert.ok(document.getElementById('smsSendBtn').textContent.includes('后重发'));
+
+  // 验证码不合法：不发请求，弹层内提示
+  const before = apiCalls.length;
+  code.value = '12a';
+  document.getElementById('smsLoginBtn').click();
+  await wait();
+  assert.equal(apiCalls.length, before);
+  assert.ok(document.getElementById('mErr').textContent.includes('验证码'));
+
+  // 登录失败：保留输入，弹层不关
+  mockActionHandler = async () => ({ ok: false, err: '验证码错误' });
+  code.value = '482916';
+  document.getElementById('smsLoginBtn').click();
+  await wait();
+  assert.deepEqual(apiCalls.at(-1), { action: 'sms_login', config: '1234.json', code: '482916' });
+  assert.equal(document.getElementById('modal').classList.contains('on'), true);
+  assert.ok(document.getElementById('mErr').textContent.includes('验证码错误'));
+  assert.equal(document.getElementById('smsCode').value, '482916');
+
+  // 登录成功：关弹层、清空验证码
+  mockActionHandler = async () => ({ ok: true, msg: '登录成功' });
+  document.getElementById('smsLoginBtn').click();
+  await wait();
+  assert.equal(apiCalls.at(-1).action, 'sms_login');
+  assert.equal(document.getElementById('modal').classList.contains('on'), false);
+  assert.equal(document.getElementById('smsCode'), null);
+});
+
+test('25b. sms actions send config basename for configs/ relative file paths', async () => {
+  resetEnv();
+  navTo('token');
+  store.state.raw_accounts = [
+    { key: '3239', file: 'configs\\3239.json', plat: 'qwhdhub', phone: '13800001234', token_state: 'filled' },
+  ];
+  mockState.raw_accounts = structuredClone(store.state.raw_accounts);   // act 成功后 pullState 不把自定义账号冲掉
+  mockActionHandler = async () => ({ ok: true, msg: 'ok' });
+  render();
+  const btn = document.querySelector('#acctBox button[data-act="open-sms-login"]');
+  assert.equal(btn.dataset.file, 'configs\\3239.json');
+  btn.click();
+  document.getElementById('smsSendBtn').click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(apiCalls.at(-1).action, 'sms_send');
+  assert.equal(apiCalls.at(-1).config, '3239.json');
+
+  document.querySelector('#modal button[data-act="close-modal"]').click();
+  document.getElementById('smsCode');
+  document.querySelector('#acctBox button[data-act="open-sms-login"]').click();
+  document.getElementById('smsCode').value = '482916';
+  document.getElementById('smsLoginBtn').click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(apiCalls.at(-1).action, 'sms_login');
+  assert.equal(apiCalls.at(-1).config, '3239.json');
+  assert.equal(apiCalls.at(-1).code, '482916');
+});
+
+test('26. sms verification code is never written to web storage', async () => {
+  resetEnv();
+  navTo('token');
+  render();
+  const wait = () => new Promise((r) => setTimeout(r, 20));
+  const CODE = '482916';
+
+  document.getElementById('btnSmsLogin').click();
+  assert.equal(document.getElementById('modal').classList.contains('on'), true);
+  mockActionHandler = async () => ({ ok: true, msg: '已发送' });
+  document.getElementById('smsSendBtn').click();
+  await wait();
+  document.getElementById('smsCode').value = CODE;
+  mockActionHandler = async () => ({ ok: true, msg: '登录成功' });
+  document.getElementById('smsLoginBtn').click();
+  await wait();
+
+  const dump = (st) => {
+    const out = [];
+    for (let i = 0; i < st.length; i++) {
+      const k = st.key(i);
+      out.push(String(k), String(st.getItem(k)));
+    }
+    return out.join('|');
+  };
+  assert.equal(dump(localStorage).includes(CODE), false);
+  assert.equal(dump(sessionStorage).includes(CODE), false);
+  assert.equal(String(document.cookie || '').includes(CODE), false);
+  assert.equal(document.getElementById('console').textContent.includes(CODE), false);
+});
+
+test('27. page sms entry gates the login button and maps BASS-only accounts to a HAR hint', async () => {
+  resetEnv();
+  navTo('token');
+  render();
+  const wait = () => new Promise((r) => setTimeout(r, 20));
+  const sel = document.getElementById('smsTarget');
+  const code = document.getElementById('smsPageCode');
+  const send = document.getElementById('btnSmsPageSend');
+  const login = document.getElementById('btnSmsPageLogin');
+
+  assert.equal(sel.value, '1234.json');
+  assert.equal(login.disabled, true);          // 没验证码不能登录
+  assert.equal(send.disabled, false);
+  code.value = '123';
+  code.dispatchEvent(new Event('input', { bubbles: true }));
+  assert.equal(login.disabled, true);
+  code.value = '482916';
+  code.dispatchEvent(new Event('input', { bubbles: true }));
+  assert.equal(login.disabled, false);
+
+  mockActionHandler = async () => ({ ok: true, msg: '已发送' });
+  send.click();
+  await wait();
+  assert.deepEqual(apiCalls.at(-1), { action: 'sms_send', config: '1234.json' });
+  assert.equal(send.disabled, true);
+  assert.ok(send.textContent.includes('后重发'));
+
+  mockActionHandler = async () => ({ ok: true, msg: '登录成功' });
+  login.click();
+  await wait();
+  assert.deepEqual(apiCalls.at(-1), { action: 'sms_login', config: '1234.json', code: '482916' });
+  assert.equal(code.value, '');
+  assert.equal(login.disabled, true);
+
+  // 只有福建配置的号码：映射不到全国配置 → 明确提示需先用 HAR 导入，按钮保持禁用
+  store.state.raw_accounts = [
+    { key: 'fj9', file: 'configs_fj/fj9.json', plat: 'BASS', phone: '13900009999', token_state: 'filled' },
+  ];
+  render();
+  const opts = [...document.getElementById('smsTarget').options];
+  assert.equal(opts.length, 1);
+  assert.equal(opts[0].disabled, true);
+  assert.ok(opts[0].textContent.includes('需先用 HAR 导入'));
+  assert.equal(document.getElementById('btnSmsPageSend').disabled, true);
+  assert.equal(document.getElementById('btnSmsPageLogin').disabled, true);
+  document.getElementById('btnSmsLogin').click();
+  assert.ok(document.getElementById('mBody').textContent.includes('需先用 HAR 导入'));
+  document.querySelector('#modal button[data-act="close-modal"]').click();
+});
+
+test('28. HAR import controls survive the redesign in settings', () => {
+  resetEnv();
+  navTo('settings', 'har');
+  render();
+  assert.equal(document.getElementById('st-har').classList.contains('on'), true);
+  for (const id of ['harDrop', 'harFile', 'harKey', 'harPasteBox', 'harPaste', 'harOut', 'btnHarImport', 'harProg', 'harProgBar', 'harFileInfo']) {
+    assert.ok(document.getElementById(id), '缺少 ' + id);
+  }
+  assert.ok(document.querySelector('#st-har [data-act="import-har"]'));
+  assert.ok(document.querySelector('#st-har [data-act="import-har-paste"]'));
+  assert.equal(document.querySelectorAll('#st-har [data-act="har-scan"]').length, 2);
+  assert.ok(document.querySelector('#p-workspace [data-act="open-new-account"]'));
+  // 忙态不能把 HAR 导入按钮置灰
+  const imp = document.getElementById('btnHarImport');
+  assert.equal(imp.hasAttribute('data-nobusy'), true);
 });
 
 test('15. luck/xunbao/flowbank show compact cards for live accounts only', () => {
@@ -495,11 +775,11 @@ test('15. luck/xunbao/flowbank show compact cards for live accounts only', () =>
   assert.ok(document.querySelector('#fbTasks .act-card details.act-details'));
 
   // manual-run extras are folded; the five per-panel guides are merged into one
-  const adv = document.querySelector('#p-bass details.bass-adv');
+  const adv = document.querySelector('#p-activities details.bass-adv');
   assert.ok(adv);
   assert.equal(adv.open, false);
   assert.ok(adv.querySelector('#bFeed'));
-  assert.equal(document.querySelectorAll('#p-bass details.guide').length, 1);
+  assert.equal(document.querySelectorAll('#p-activities details.guide').length, 3);
   assert.ok(document.getElementById('bassGuide'));
 });
 
@@ -680,6 +960,49 @@ test('23. a hanging state body without AbortController times out and polling con
   }
   await pullState();  // in-flight 标志已释放
   assert.equal(store.state.task.running, false);
+});
+
+test('29. v3.3 layout cleanup: 4 metrics, WIP fold, activity order, expired badge, device dedup', () => {
+  resetEnv();
+  assert.equal((htmlSrc.match(/skel-kpi/g) || []).length, 4);
+  const wipDet = document.querySelector('#wipPanel details.wip-details');
+  assert.ok(wipDet);
+  assert.equal(wipDet.open, false);
+  const actGroups = [...document.querySelectorAll('#p-activities .panel[data-act-group]')].map((p) => p.dataset.actGroup);
+  assert.deepEqual(actGroups, ['daily', 'manual', 'luck', 'xunbao', 'flowbank', 'xxl', 'seckill', 'extra']);
+
+  // 全国票据过期：侧栏点亮工作台角标，卡片置顶并给出唯一一个「短信续登（双出）」入口
+  const today = new Date();
+  const ymdToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  store.state.raw_accounts[0].stats = { token_qwhd: 'expired', token_qwhd_at: '11-29 08:00', last_run: '11-29 08:00', today_signed_qwhd: ymdToday };
+  render();
+  assert.equal(document.getElementById('nb-workspace').classList.contains('bad'), true);
+  const card = document.querySelector('#phoneHost .pcard');
+  assert.ok(card.classList.contains('is-bad'));
+  const smsBtns = card.querySelectorAll('button[data-act="open-dr"][data-sms="1"]');
+  assert.equal(smsBtns.length, 1);
+  assert.ok(smsBtns[0].textContent.includes('短信续登（双出）'));
+  smsBtns[0].click();
+  assert.equal(document.getElementById('drawerScrim').classList.contains('on'), true);
+  assert.ok(document.getElementById('drSmsCode'));
+  assert.equal(document.querySelector('#drBtnSend').dataset.file, '1234.json');
+  document.getElementById('btnDrClose').click();
+  assert.equal(document.getElementById('drawerScrim').classList.contains('on'), false);
+
+  // 设备分组：xk_shared_with 存 key，device_group 合并 phone → 同一号不能重复出现，也不能残留裸尾号
+  store.state.raw_accounts = [
+    { key: '4167', file: 'configs/4167.json', plat: 'qwhdhub', phone: '13900004167', token_state: 'filled', device_group: 'G1', device_model: 'iPhone15,3', xk_shared_with: ['5056'], stats: {} },
+    { key: '5056', file: 'configs/5056.json', plat: 'qwhdhub', phone: '13900005056', token_state: 'filled', device_group: 'G1', device_model: 'iPhone15,3', xk_shared_with: ['4167'], stats: {} },
+    { key: '4167', file: 'configs_fj/4167.json', plat: 'BASS', phone: '13900004167', token_state: 'filled', stats: {} },
+  ];
+  render();
+  const note = document.getElementById('acctNote').textContent;
+  assert.ok(note.includes('139****5056'));
+  assert.ok(note.includes('139****4167'));
+  assert.equal(/(^|[\s/：])5056([\s/。]|$)/.test(note), false, note);
+  assert.equal(/(^|[\s/：])4167([\s/。]|$)/.test(note), false, note);
+  const strip = document.getElementById('credStrip').textContent;
+  assert.ok(strip.includes('2') && strip.includes('共用'));
 });
 
 test.after(() => {

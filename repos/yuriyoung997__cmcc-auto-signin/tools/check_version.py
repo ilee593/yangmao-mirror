@@ -3,9 +3,9 @@
 """校验发布标签与仓库内版本号、CHANGELOG 是否一致。
 
 版本源（按优先级，全部必须一致）：
-  · git tag / workflow_dispatch 传入的 tag：``vX.Y.Z``
-  · ``common.py`` 的 ``VERSION = "X.Y.Z"``（控制台显示与更新检查用的版本）
-  · ``CHANGELOG.md`` 中存在的 ``## vX.Y.Z`` 段落
+  · git tag / workflow_dispatch 传入的 tag：``vX.Y.Z`` 或 ``vX.Y.Z.W``
+  · ``common.py`` 的 ``VERSION = "X.Y.Z"`` 或 ``"X.Y.Z.W"``（控制台显示与更新检查用的版本）
+  · ``CHANGELOG.md`` 中存在的 ``## vX.Y.Z`` / ``## vX.Y.Z.W`` 段落
 
 用法：
     python tools/check_version.py --tag v1.5.4
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
-TAG_RE = re.compile(r"^v(\d+\.\d+\.\d+)$")
+TAG_RE = re.compile(r"^v(\d+\.\d+\.\d+(?:\.\d+)?)$")
 VERSION_RE = re.compile(r"""^VERSION\s*=\s*["']([^"']+)["']""", re.MULTILINE)
 
 
@@ -43,16 +43,16 @@ def read_runtime_version(root: Path) -> str:
         raise VersionError(f"无法读取 {path}: {exc}") from exc
     match = VERSION_RE.search(text)
     if not match:
-        raise VersionError(f"{path} 中找不到 VERSION = \"X.Y.Z\"")
+        raise VersionError(f"{path} 中找不到 VERSION = \"X.Y.Z[.W]\"")
     return match.group(1)
 
 
 def parse_tag(tag: str) -> str:
-    """校验 tag 形如 vX.Y.Z，返回去掉 v 的版本号。"""
+    """校验 tag 形如 vX.Y.Z 或 vX.Y.Z.W，返回去掉 v 的版本号。"""
     value = (tag or "").strip()
     match = TAG_RE.match(value)
     if not match:
-        raise VersionError(f"tag 必须是 vX.Y.Z 形式，收到：{value!r}")
+        raise VersionError(f"tag 必须是 vX.Y.Z 或 vX.Y.Z.W 形式，收到：{value!r}")
     return match.group(1)
 
 

@@ -2,6 +2,8 @@
 
 > 适用范围：`static/index.html`、`static/app.css`、`static/app.js`、`static/js/*.js` 及桌面壳 `app_desktop.py`。
 > 目标运行环境：Windows（Edge WebView2 / 浏览器）、macOS（WKWebView / Safari / Chrome）、Linux（WebKitGTK / Firefox / Chrome）及手机浏览器（iOS Safari / Android Chrome）。
+> **2026-12-23 v3.3 更新**：控制台已从旧版 8 页收拢为 **4 页**（`workspace` 工作台 / `activities` 活动中心 / `insights` 收益与日志 / `settings` 自动化与设置），采用 4 格收益 KPI、按号码聚合卡片 + 右侧详情抽屉、到账台账默认仅本月 + 按天/号/来源合并；下文第 2–5 节的 Token、组件、响应式与 A11y 规范继续适用，**凡涉及旧 8 页 ID/5 KPI 的历史章节以第 1.2 节 v3.3 契约为准**。设计稿中的交互原型文件不随仓库发布。
+>
 > 本文档为当前视觉与交互审查基线，不删减任何现有功能与数据展示项。
 
 ---
@@ -14,15 +16,20 @@
 - **数据可读优先**：数字默认启用 `font-variant-numeric: tabular-nums`；状态不能只靠颜色表达，需配合文案或图标/符号。
 - **单一主视觉焦点**：同一视口内仅保留 1 个高强调主按钮（Primary），卡片内与待办行内操作使用次级（Secondary）或低强调主色（Subtle Primary），避免单屏同时出现 4~6 个高饱和实心蓝块。
 
-### 1.2 保留现有功能与测试契约
-后续样式与结构改造不得破坏以下单测及冒烟测试契约（见 `tests/test_ui.py`、`tests/frontend/ui.test.mjs`、`tests/browser_smoke.py`）：
-- 8 个页面路由与 `data-p` / `#p-<page>` 结构（`dash`、`token`、`bass`、`seckill`、`games`、`sched`、`logs`、`settings`），以及福建活动 6 个子标签（`#bassTabs`）。
-- 总览首屏顺序：`#todoBox` → `#sumbar`（5 张 `.kpi` 卡片）→ `#cards` → `#awSum`（今日 2 项）/`#awTab`（默认折叠 8 条）→ `#effbar`/`#runtab`。
-- 根字号缩放机制：`html` 根 `font-size: 16 * ZOOM` 与 `--ui-scale`（`0.8` ~ `1.6`），所有布局与字号优先使用 `rem`。
-- 主题机制：`:root[data-theme="light"]` / `:root[data-theme="dark"]` 与 `localStorage['cmcc_theme']`。
-- 忙态控制：`.content .btn:not([data-nobusy])` 置灰、`#btnStop` 与 `#taskPillTop` 状态联动。
-- 弹层隔离：`#modal` / `#cfmModal` 打开时背景 `.shell` 与 `#logDrawer` 保持 `inert`。
-- 减少动态效果：保留 `@media (prefers-reduced-motion: reduce)` 规则并同步约束 JS 滚动动画。
+### 1.2 v3.3 界面结构与测试契约
+
+后续样式与结构改造不得破坏以下单测及冒烟测试契约（见 `tests/test_ui.py`、`tests/frontend/*.test.mjs`、`tests/browser_smoke.py`）：
+- **4 个页面路由**：`data-p` / `#p-<page>` 为 `workspace`、`activities`、`insights`、`settings`；旧 8 页入口（`dash`、`token`、`bass`、`seckill`、`games`、`sched`、`logs`、`xxl` 等）映射到新页面 + 子 Tab。
+- **子标签**：活动中心 `#actTabs`（`data-at`：`daily / manual / luck / xunbao / flowbank / xxl / seckill / extra`，默认 `daily`）；收益与日志 `#insTabs`（`data-it`：`ledger / runs / logs`）；自动化与设置 `#setTabs`（`data-st`：`sched / policy / notify / har / about`）。子 Tab 支持 `ArrowLeft/ArrowRight/Home/End` 漫游。
+- **工作台首屏顺序**：`#todoBox`（现在需要你做什么）→ `#metricsHost`（4 张 `.metric` KPI：本月流量 / 本日流量 / 本月话费 / 本日话费；流量拆月包/券包/日包，话费拆大额/碎券）→ `#phoneHost`（按紧急度排序的号码卡片 `.pcard`，卡片/列表/按设备三视图，支持 `/` 聚焦 `#acctSearch`）→ 最近到账 `#miniAwards` / 最近运行 `#miniRuns` → 折叠的 `#acctPanel`（`#credStrip` + `#acctBox` 双槽账号表 + 页面级短信入口）。工作台不再展示饲料余额（饲料只在活动中心）。
+- **右侧详情抽屉**：`#drawerScrim` / `#drBody`，点卡片打开；含同设备互踢预警、最近失败原因、短信验证码登录（`#drSmsCode` / `#drBtnSend` / `#drBtnLogin`，验证码只内存不落盘）、单号 4 项收益 + 7 天柱图、单号快捷操作、查看该号台账。
+- **收益与日志**：台账 `#ledgerTable` 默认仅本月 + 按天/号/来源合并，可切近 600 条/逐条明细，按号码胶囊 `#awAcctChips` / 类型 `#awFilterKind` / 来源 `#awFilterSrc` 筛选；`#awSubSum` 动态小计按流水现算并与工作台 KPI 对平（含历史已删配置号码）；`#awSrcBar` 来源占比随号码联动；不出现「待兑」。
+- **根字号缩放**：`html` 根 `font-size: 16 * ZOOM` 与 `--ui-scale`（`0.8` ~ `1.6`），所有布局与字号优先使用 `rem`；`#appearPop` 外观弹层含主题/缩放/版本入口。
+- **主题机制**：`:root[data-theme="light"]` / `:root[data-theme="dark"]` 与 `localStorage['cmcc_theme']`。
+- **忙态控制**：`.content .btn:not([data-nobusy])` 置灰、`#btnStop` 与 `#taskPillTop` 状态联动；底部 `#logDrawer` 可折叠展开。
+- **弹层隔离**：`#modal` / `#cfmModal` / `#drawerScrim` 打开时背景 `.shell` 与 `#logDrawer` 保持 `inert`，`Esc` 与遮罩点击可关闭；弹层内错误槽 `#mErr` 不被遮罩挡住。
+- **安全渲染**：无内联事件属性；除 `core.js` 的 `setHtml` 唯一实现外禁止裸 `.innerHTML/.outerHTML/insertAdjacentHTML/.style.display/.style.color`；所有动态文案经 `html` 模板或 `esc()` 转义。
+- **减少动态效果**：保留 `@media (prefers-reduced-motion: reduce)` 规则并同步约束 JS 滚动动画。
 
 ---
 
@@ -260,12 +267,13 @@
 - **统一 `<select>` 样式**：保持原生下拉可用性，统一自定义右侧箭头图标（使用 `currentColor` SVG）与内边距，避免 Windows / macOS / Linux 三端箭头距右边距不一致。
 - **HAR 拖拽区 `.dropzone`**：增加明确键盘焦点态与拖拽激活态（`border-style: solid; border-color: var(--acc)`），移动端文案自然适配点击选择。
 
-### 4.7 表格与横向滚动容器（`.tablewrap` / `.stab` / `.fbtab` / `.runtab` / `#awTab`）
+### 4.7 表格与横向滚动容器（`.tablewrap` / `.stab` / `.fbtab` / `.runtab` / `#ledgerTable`）
 - `.tablewrap` 增加 `tabindex="0"` 与 `role="region" aria-label="<表名>"`，让纯键盘用户可左右滚动宽表格。
 - `.tablewrap` 发生横向溢出时，在左右边缘增加轻量阴影指示或明确显示 `.scrollhint`（目前 `.scrollhint` 仅在定时任务页有一处且只在 `<= 640px` 显示，账号表、台账表、流量银行表在平板或 140% 缩放下也会横向滚动，应统一机制）。
 - 表格表头采用 `font-weight: var(--fw-medium)`，数字列统一 `.num` 右对齐与 `tabular-nums`，状态徽章列统一不换行。
 
 ### 4.8 弹层、弹出菜单、抽屉与轻提示（`.modal` / `.popover` / `.log-drawer` / `.toast`）
+- **右侧账号详情抽屉 `#drawerScrim`（`.drawer`）**：移动端全宽、桌面端贴右；打开时背景 inert；内部短信登录区与同设备互踢预警见 1.2。
 - **外观弹出层 `#appearPop`（`.popover`）**：
   - 桌面端保持相对 `#btnAppear` 右对齐；
   - **移动端（`<= 640px`）改为固定视口安全定位**：`position: fixed; left: var(--sp-3); right: var(--sp-3); top: auto; width: auto;`（或限制 `max-width: calc(100vw - 1.5rem)` 并动态/固定贴右），彻底解决 390px 屏幕上 `left: -18px` 左侧被裁切的问题。
@@ -280,7 +288,7 @@
 
 ### 4.9 福建活动子标签（`.subtabs`）与折叠指引（`details.guide`）
 - **`.subtabs`**：桌面端保持分段标签条；移动端（`<= 640px`）改为单行横向平滑滚动（`display: flex; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none`），避免折成 4+2 两行侵占首屏。
-- **WAI-ARIA Tabs 键盘支持**：`#bassTabs` 配合 `ArrowLeft` / `ArrowRight` / `Home` / `End` 方向键切换焦点并更新 `tabindex="0/-1"`。
+- **WAI-ARIA Tabs 键盘支持**：`#actTabs` / `#insTabs` / `#setTabs` 配合 `ArrowLeft` / `ArrowRight` / `Home` / `End` 方向键切换焦点并更新 `tabindex="0/-1"`（旧 `#bassTabs` 已由 `#actTabs` 取代，保留 `setBassTab()` 兼容别名）。
 - **`details.guide summary` / `.act-details summary`**：设置 `min-height` 与上下内边距（移动端 ≥ 36~40px），并显式提供 `:focus-visible` 圆角焦点框。
 
 ---
@@ -291,16 +299,16 @@
 
 结合桌面 WebView 默认尺寸（`1440×920`）、最小尺寸（`1000×680`）、平板/分屏与主流手机浏览器（`360px ~ 430px`），定义 4 档主断点，并辅以自适应网格应对 `rem` 根字号缩放（`80% ~ 160%`）：
 
-| 档位 | 视口宽度 | 典型场景 | 导航形态 | KPI 列数 | 账号平台卡 | 活动卡 `.act-cards` |
+| 档位 | 视口宽度 | 典型场景 | 导航形态 | 4 格 KPI `.metrics` | 号码卡 `.phone-grid` | 活动卡 `.act-cards` |
 |---|---|---|---|---|---|---|
-| **Wide** | `>= 1280px` | 桌面默认窗口（1440px）、常规显示器 | 左侧固定栏 `13.75rem` | 6 列（缩放 ≥ 130% 自动降为 3 列） | 左右 2 列 | 2 列 |
-| **Compact Desktop** | `1000px ~ 1279px` | pywebview 最小窗口 `1000×680`、小屏笔记本 | 左侧紧凑栏 `12rem` | 3 列 × 2 行 | 左右 2 列（窄内容时 1 列） | 2 列 |
-| **Tablet / Split** | `641px ~ 999px` | 平板竖屏、桌面半屏分屏 | 左侧紧凑栏 `10.75rem`（或顶部折叠） | 2 列 × 3 行（`auto-fit`） | 单列堆叠 | 1 列 |
-| **Mobile** | `<= 640px` | 手机浏览器（360~430px） | 顶部吸顶单行可滑标签栏 | 2 列 × 3 行（紧凑双列，减少首屏滚屏高度） | 单列堆叠 | 1 列 |
+| **Wide** | `>= 1280px` | 桌面默认窗口（1440px）、常规显示器 | 左侧固定栏 `13.75rem` | 4 列 × 1 行 | 2 列 | 2 列 |
+| **Compact Desktop** | `1000px ~ 1279px` | pywebview 最小窗口 `1000×680`、小屏笔记本 | 左侧紧凑栏 `12rem` | 2 列 × 2 行（`<=1180px`） | 2 列 | 2 列 |
+| **Tablet / Split** | `641px ~ 999px` | 平板竖屏、桌面半屏分屏 | 左侧紧凑栏 `10.75rem` | 2 列 × 2 行 | 单列堆叠 | 1 列 |
+| **Mobile** | `<= 640px` | 手机浏览器（360~430px） | 顶部吸顶单行可滑标签栏 | 2 列 × 2 行（`repeat(2,minmax(0,1fr))`） | 单列堆叠 | 1 列 |
 
 > **关键改进说明**：
-> 1. **手机端 KPI 改为 2 列而非 1 列**：当前 `<= 640px` 设 `.kpis { grid-template-columns: 1fr }` 导致 6 张 KPI 卡片纵向占满约 760px（整整一屏全被 KPI 填满）。改为 `repeat(2, minmax(0, 1fr))` 并收紧卡片内边距（`var(--sp-3)`）与主字号（`1.375rem`），正好「本月流量 / 本日流量」「本月话费 / 本日话费」「凭证可用 / 账号数」两两成对，首屏信息效率提升近一倍。
-> 2. **应对 `120% ~ 160%` 字号缩放**：用 `grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr))`（在 Wide 屏上限 6 列）替代纯 `px` 媒体查询硬编码，使 1440px 屏幕在 140% 缩放时自动从 6 列切换为 3 列，消除文字挤成竖条的现象。
+> 1. **v3.3 四格 KPI**：`.metrics` 固定 `本月流量 / 本日流量 / 本月话费 / 本日话费` 4 张卡片；Wide 4 列一行，`<=1180px` 折成 2×2，并收紧卡片内边距（`var(--sp-3)`）与主字号（`1.375rem`），首屏信息效率更高。
+> 2. **账号卡片与抽屉**：`.phone-grid` 桌面 2 列，`<=999px` 单列；右侧详情抽屉 `<=640px` 占满视口。旧版「6 列 KPI / `.kpis` / `.kpi-sys` 凭证卡」已随 v3.3 移除。
 
 ### 5.2 跨平台 WebView 引擎适配清单
 
@@ -353,7 +361,7 @@
 | **P1-8** | 对比度 / A11y | `static/app.css:58-69, 129, 154, 336-341`<br>浅色 `.badge.ok/warn/bad`、`.nav-group`、`.side-foot-sub` | 浅色模式软底徽章对比度仅 **4.14~4.33:1**；`.nav-group`（`opacity: .75`）与 `.side-foot-sub`（`opacity: .72`）在浅色下仅 **3.14~3.33:1**、深色下 **3.84~4.08:1**。 | 略加深浅色语义前景色并微调 soft 底透明度（全线 ≥ 5.0:1）；删除 `opacity` 二次衰减，改用 `--sub-muted`。 |
 | **P1-9** | 视觉装饰 / 性能 | `static/app.css:3, 48, 88-89, 119-120, 143, 286-289, 428`<br>`body`、`.brand-mark`、`nav button.on`、`.kpi::before`、`.bar` | `body` 使用双径向渐变 + `background-attachment: fixed`（移动端掉帧）；导航选中态、KPI 顶线、柱状图存在无意义装饰渐变且混用深色硬编码 RGB。 | 移除 `body` 背景渐变与 `background-attachment: fixed`；导航选中、品牌徽标、KPI 卡片与柱状图全部改为纯色 token。 |
 | **P1-10** | 跨平台 / WebView | `static/app.css:44, 103, 301-304, 404, 538, 544, 557, 569`<br>`--font-ui`、`.console`、`.modal`、`::-webkit-scrollbar` | `--font-ui` 缺 `-apple-system` 与 Linux 中文字体；等宽字体不统一（`.console` 缺 `ui-monospace` 退化为 `Courier New`）；`.modal` 缺 `-webkit-backdrop-filter`；缺少标准 `scrollbar-color/width`。 | 统一 `--font-ui` 与 `--font-mono`；补齐 `-webkit-backdrop-filter` 与标准滚动条属性。 |
-| **P1-11** | A11y / 键盘 | `static/app.css:432`、`static/index.html:12, 43, 47, 167-174, 423-424`、`static/js/activities.js` | `.bar:focus-visible { outline: none }` 抹除焦点环；缺少 `<main>` 地标与 Skip Link；`#sAt` 存在两个 `<label for="sAt">`；多处无关联 `<label>`；`#bassTabs` 缺方向键漫游；`.tablewrap` 不可键盘滚动；`#taskPillTop` 缺 `aria-expanded`；弹层提交报错被遮罩挡在背后 `#errBox`。 | 恢复焦点环、补齐语义地标与 ARIA 属性、清理无效/重复 `<label>`、在弹层内同步显示校验错误。 |
+| **P1-11** | A11y / 键盘 | `static/app.css:432`、`static/index.html:12, 43, 47, 167-174, 423-424`、`static/js/activities.js` | `.bar:focus-visible { outline: none }` 抹除焦点环；缺少 `<main>` 地标与 Skip Link；`#sAt` 存在两个 `<label for="sAt">`；多处无关联 `<label>`；`#actTabs`（旧 `#bassTabs`）缺方向键漫游；`.tablewrap` 不可键盘滚动；`#taskPillTop` 缺 `aria-expanded`；弹层提交报错被遮罩挡在背后 `#errBox`。 | 恢复焦点环、补齐语义地标与 ARIA 属性、清理无效/重复 `<label>`、在弹层内同步显示校验错误。 |
 
 ### P2：视觉层级、信息密度与工程收敛
 

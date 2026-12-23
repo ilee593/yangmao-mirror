@@ -2,6 +2,13 @@
 
 按版本倒序记录。版本号与 git tag 一致；控制台左下角显示当前版本，点它可检查更新。
 
+## v1.8.0.1 (2026-12-23)
+
+- **控制台 v3.3 四页改版**：前端由 8 页收敛为「工作台 / 活动中心 / 收益与日志 / 自动化与设置」四页；新增 `/api/state.v3` 汇总（4 格 KPI：本月流量拆月包/券包/日包、本月话费拆大额/碎券；单号 7 天流量与收益；台账记录含 `bucket`/`voucher`；来源占比）。工作台异常号自动置顶，卡片显示全国/BASS 双槽、今日完成度与单号 4 项收益（不再显示饲料余额），支持卡片/列表/按设备分组与 `/` 搜索；点卡片打开右侧抽屉（同设备互踢预警、最近失败原因、短信双出验证码输入、单号收益/7 天柱图、快捷操作）。短信登录 `sms_login` 返回 `app_ok / bass_ok / partial / kicked` 并在抽屉区分双出成功、部分成功与同设备待复验。到账台账默认仅本月 + 按天/号/来源合并，可切近 600 条与逐条明细，历史已删配置号码可单独筛选且动态小计与顶部 KPI 对平，来源占比条随号码联动；明确区分券类/直充包，不标未同步的兑换状态。旧 8 页入口（`dash/token/bass/sched/logs/xxl` 等）自动映射到新 4 页对应子 Tab；新增 `tests/frontend/v3_workspace.test.mjs`、`tests/test_v3_state.py`，基线 1218 passed。
+- **福建养成新人前置任务自动解锁**：`cmcc_fj.py` 在 `sign_info` 回 `1600 前置任务未完成` 时，自动查 `getMeetTask` 领「见面礼」`doMeet`，签到仍 1600 时再补一次首次喂养 `stage/feed`（仅 `first=true` 且饲料 ≥50）；依据 2026-12-23 19:40 HAR（0160）：见面礼解锁第一轮、首次喂养后签到恢复，不重复消耗饲料。新增 `tests/test_fj_newbie_unlock.py`。
+- **短信验证码登录 + 福建 BASS 自动换票**：新增 `cmcc_sms_login.py`（CLI：`--send` / `--login --save`；验证码不落盘不写日志）。走 App 原生 LN 短信登录链路（RSA-1024 加密手机号 + `x-qen=2` 签名），登录成功拿到新的 `app_token`，并在刚登录的新鲜窗口内立即用 `openidAndUnionidCreate → getBigNetToken → loginByHangYan` 换出福建 BASS Bearer；`save_app_token` / `save_bass_bearer` 实测通过后才备份并写入配置（只更新已有 `device` / `xk` 的账号，不新建账号、不改设备指纹）。离线测试 `tests/test_sms_login.py`。同步更新 `docs/reverse/SIGNATURE_CHAIN_FINDINGS.md` 8.17。
+- **控制台短信登录入口**：凭证与账号页按手机号聚合双槽账号卡、3 格凭证态势条与设备分组/互踢预警（读取 `/api/state` 的脱敏 `device_group` / `device_model` / `xk_shared_with`）；新增短信登录弹窗与服务端 `sms_send` / `sms_login` action（只接受 configs 下配置、发码 60 秒冷却、先换 BASS 再写全国票、实测后才落盘、验证码不落盘不写日志）；总览页过期待办与账号卡片带「短信续登」入口，BASS 过期可借同号全国配置一并刷新。前端测试补齐短信弹窗/聚合行/总览联动;基线 1206 passed。
+
 ## v1.8.0 (2026-12-22)
 
 - **灵犀福利官每日打卡**：新增 `cmcc_lingxi.py`，用灵犀聊天卡片里的 `lingxi_sign_token` 调 `diyFinishClockIn` 打卡。`--games` 默认带上，也可 `--lingxi` 单独跑，或 `--har` 从抓包重放。兼容 Python 3.11 旧网关 TLS 重协商、补 `sdkAppkey` 请求头、按星期兜底频道名（`MONDAY_ACTIVITY`…`SUNDAY_ACTIVITY`），已打卡时识别为成功；token 缓存按完整账号哈希隔离。

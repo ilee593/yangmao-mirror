@@ -8,7 +8,9 @@
 
 账号配置需有 `xk`（从 HAR 的 x-token 反解，har_import.py 一键导入写入）。
 xk 与账号无关，是设备/安装级凭证；切号后仍可共用，但每个账号的
-app_token(JSESSIONID) 必须自身仍然有效——本模块只能续期，不能复活过期会话。
+app_token(JSESSIONID) 必须自身仍然有效——本模块只能续期，不能复活过期会话；
+过期后请用 `cmcc_sms_login.py` 走 App 原生短信验证码登录重新取得（真登录，会生成新会话），
+或重新导入 HAR。
 
 body 里的设备指纹（sn/imei/cid/ctid/ak/t…）服务端会校验，留空会 403 或断连，
 所以必须与抓包设备一致：从 HAR 的 x-qen=2 明文 body 提取后存 `configs/_device.json`。

@@ -35,7 +35,7 @@ export function renderVersion(){
 }
 
 export function gotoAbout(){
-  try{hooks.navTo('settings');}catch(_){}
+  try{hooks.navTo('settings','about');}catch(_){}
   setTimeout(()=>{
     const p=$('panelSetAbout');
     if(p&&p.scrollIntoView)p.scrollIntoView({behavior:_scrollBehavior(),block:'center'});

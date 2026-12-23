@@ -326,7 +326,7 @@ export async function saveMail(){
   }
 }
 
-export function gotoSettings(){hooks.navTo('settings');}
+export function gotoSettings(){hooks.navTo('settings','policy');}
 
 // ---------------- HAR 拖拽 & XHR 二进制直传进度 ----------------
 export function afterHar(r){

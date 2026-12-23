@@ -588,45 +588,64 @@ class TestHumanFacing(unittest.TestCase):
             )
 
     def test_dash_hierarchy_puts_accounts_before_long_ledger(self):
-        """总览首屏顺序：待办 → 指标 → 账号状态 → 到账台账 → 运行记录。"""
-        dash = self.html[self.html.find('<div class="page on" id="p-dash"'):
-                         self.html.find('<!-- 凭证与账号 -->')]
-        ids = ["todoBox", "sumbar", "cards", "awTab", "runtab"]
-        positions = [dash.find('id="%s"' % i) for i in ids]
-        self.assertNotIn(-1, positions, "总览缺少区块")
-        self.assertEqual(positions, sorted(positions), "总览区块顺序不对：%s" % positions)
+        """v3.3 四页架构：工作台首屏 待办 → 4 格指标 → 号码卡 → 凭证折叠区；收益页 台账 → 运行 → 日志。"""
+        for page in ('workspace', 'activities', 'insights', 'settings'):
+            self.assertIn('id="p-%s"' % page, self.html, '缺少页面 %s' % page)
+        ws = self.html[self.html.find('id="p-workspace"'):
+                       self.html.find('id="p-activities"')]
+        ws_ids = ["todoBox", "metricsHost", "phoneHost", "miniAwards", "acctPanel"]
+        ws_pos = [ws.find('id="%s"' % i) for i in ws_ids]
+        self.assertNotIn(-1, ws_pos, "工作台缺少区块")
+        self.assertEqual(ws_pos, sorted(ws_pos), "工作台区块顺序不对：%s" % ws_pos)
 
-    def test_ledger_summary_does_not_repeat_monthly_kpi(self):
-        """顶部 KPI 已有「本月流量/话费」，台账汇总只留今日，别同一屏说两遍。"""
-        seg = self.html[self.html.find("if($('awSum'))"):self.html.find('renderAwFilters();')]
-        self.assertIn("今日已得流量", seg)
-        self.assertIn("今日已得话费", seg)
-        self.assertNotIn("本月已得流量", seg)
-        self.assertNotIn("本月已得话费", seg)
+        ins = self.html[self.html.find('id="p-insights"'):
+                        self.html.find('id="p-settings"')]
+        ins_ids = ["insTabs", "it-ledger", "ledgerTable", "it-runs", "runtab", "it-logs", "console"]
+        ins_pos = [ins.find('id="%s"' % i) for i in ins_ids]
+        self.assertNotIn(-1, ins_pos, "收益与日志页缺少区块")
+        self.assertEqual(ins_pos, sorted(ins_pos), "收益与日志页区块顺序不对：%s" % ins_pos)
+
+    def test_ledger_summary_uses_current_four_metrics(self):
+        """台账动态小计与顶部 4 格口径一致（本月/本日流量、话费），按台账流水现算含历史号码。"""
+        self.assertIn('id="awSubSum"', self.html)
+        self.assertIn('id="awScopeSeg"', self.html)
+        self.assertIn('data-scope="month"', self.html)
+        self.assertIn('data-scope="all"', self.html)
+        ledger_js = (ROOT / "static" / "js" / "dash.js").read_text(encoding="utf-8")
+        self.assertIn("addMetric(mSum,r)", ledger_js)
+        self.assertIn("addMetric(tSum,r)", ledger_js)
+        self.assertIn("recMatch", ledger_js)
+        self.assertIn("月包 ${mbShort(mSum.month_pkg_mb)}", ledger_js)
+        self.assertIn("共 ${rows.length} 条发放", ledger_js)
+        self.assertNotIn("待兑", ledger_js)
 
     def test_today_kpi_cards_sit_next_to_monthly(self):
-        """本日已得要做成和本月一样的独立卡片，成对挨着放，不是标题小字。"""
-        seg = self.html[self.html.find("// 本日已得："):
-                        self.html.find("// 运行记录统计条")]
-        titles = re.findall(r'<div class="k">([^<]+)</div>', seg)
-        self.assertEqual(titles[:4], ["本月已得流量", "本日已得流量",
-                                      "本月已得话费", "本日已得话费"])
-        # 本日卡片和本月卡片结构一致：都有 .v 数值 + .c 说明
-        self.assertIn('<div class="k">本日已得流量</div><div class="v">${dayFlow>=1024?', seg)
-        self.assertIn('<div class="k">本日已得话费</div><div class="v">${fy(dayFee)}', seg)
-        self.assertIn("const awToday=((STATE.awards||{}).today)||{}", seg)
-        # 宽屏 5 列排成一行，窄屏 @media 仍会把每对折成一行
-        self.assertIn(".kpis{display:grid;grid-template-columns:repeat(5,1fr)", self.html)
-        self.assertNotIn("daytag", self.html)   # 不再用标题小字
+        """工作台 4 格 KPI（本月/本日流量+话费），流量再拆月包/券包/日包，话费拆大额/碎券。"""
+        seg = self.html[self.html.find("function renderMetrics("):
+                        self.html.find("function dotCls(", self.html.find("function renderMetrics("))]
+        for marker in ("本月流量", "本日流量", "本月话费", "本日话费",
+                       "月包 ${mbShort(m.month_pkg_mb)}", "券包 ${mbShort(m.pack_mb)}",
+                       "日包 ${mbShort(m.day_mb)}", "大额 ≥¥1", "碎券"):
+            self.assertIn(marker, seg or self.html)
+        self.assertIn('id="metricsHost"', self.html)
+        self.assertEqual(self.html.count('class="skel skel-kpi"'), 4)
+        self.assertIn(".metrics{", self.html)
+        self.assertIn("grid-template-columns:repeat(4,minmax(0,1fr))", self.html)
+        self.assertNotIn("本月已得流量", seg)
 
     def test_ledger_can_fold_and_filter(self):
-        """到账台账默认折叠、可展开、可按号码/来源筛选。"""
-        for marker in ("id=\"awHint\"", "id=\"awAcct\"", "id=\"awSource\"",
-                       "id=\"awMoreBtn\"", "const AW_PAGE=8", "function onAwFilter",
-                       "function toggleAwAll", "function renderAwFilters",
-                       "function renderAwTable", "renderAwFilters();", "renderAwTable();"):
+        """到账台账默认仅本月+合并；可按号码/类型/来源筛选，可切近 600 条与逐条明细。"""
+        for marker in ('id="ledgerHint"', 'id="ledgerTable"', 'id="awFilterAcct"',
+                       'id="awFilterKind"', 'id="awFilterSrc"', 'id="awAcctChips"',
+                       'id="awSrcBar"', 'id="awSubSum"', 'data-act="ledger-scope"',
+                       'data-act="ledger-mode"', 'data-act="ledger-acct"',
+                       "function renderLedger(", "function setLedgerScope(",
+                       "function setLedgerMode(", "function setLedgerAcct(",
+                       "let ledgerScope='month'", "let ledgerMode='group'"):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.html)
+        # 额度：绝不把未同步的兑换状态说成「待兑」
+        self.assertNotIn("待兑", self.html)
 
 
 class TestFeedOncePerDay(unittest.TestCase):
@@ -905,9 +924,9 @@ class TestFrontendOptimization(unittest.TestCase):
         self.assertIn("fontSize=(16*ZOOM)", js)
         self.assertNotIn("style.zoom", js)
 
-        for marker in ('id="bassTabs"', 'id="appearPop"', 'id="sDirty"', 'id="mDirty"', 'id="pDirty"'):
+        for marker in ('id="actTabs"', 'id="insTabs"', 'id="setTabs"', 'id="metricsHost"', 'id="appearPop"', 'id="sDirty"', 'id="mDirty"', 'id="pDirty"'):
             self.assertIn(marker, html)
-        for fn in ("function setBassTab(", "function toggleAppear(",
+        for fn in ("function setActTab(", "function setBassTab(", "function toggleAppear(",
                    "function markFormDirty(", "function copyCapBox("):
             self.assertIn(fn, js)
 
@@ -949,6 +968,7 @@ class TestCheckUpdate(unittest.TestCase):
         self.assertGreater(dashboard._ver_tuple("v1.4"), dashboard._ver_tuple("1.3"))
         self.assertFalse(dashboard._ver_tuple("1.3") > dashboard._ver_tuple("v1.3"))
         self.assertEqual(dashboard._ver_tuple("1.10") > dashboard._ver_tuple("1.9"), True)
+        self.assertGreater(dashboard._ver_tuple("1.8.0.1"), dashboard._ver_tuple("1.8.0"))
 
     def test_check_update_swallows_network_error(self):
         with mock.patch.object(dashboard.urllib.request, "urlopen", side_effect=OSError("boom")):

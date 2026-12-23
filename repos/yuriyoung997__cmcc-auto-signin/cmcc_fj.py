@@ -344,6 +344,72 @@ def handle_meet(s, cfg, key, res, dry_run):
         print("  喂养轮次：另一次任务正在处理")
 
 
+def unlock_newbie_sign(s, cfg, key, res):
+    """新人号 sign_info 回 1600（前置任务未完成）时，自动完成解锁动作。
+
+    2026-12-23 19:40 HAR 实证（0160）：页面先领「见面礼」轮次（doMeet，+100 饲料，
+    解锁「第一轮」），再在首页首次喂养一次（stage/feed，-50 饲料），之后
+    sign/getSignInfo 才从 1600 恢复为 0000。两步都只在仍回 1600 时按状态补做，
+    首次喂养后 index_info.first=False，不会重复消耗饲料。
+    """
+    print("  -  签到前置任务未完成，尝试领取新人见面礼…")
+    mt = call(s, cfg, "meet_task")
+    mdata = mt.get("data") if mt.get("ok") and isinstance(mt.get("data"), dict) else {}
+    tasks = mdata.get("taskDtoList") if isinstance(mdata.get("taskDtoList"), list) else []
+    pending = next((t for t in tasks
+                    if str(t.get("taskStatus") or "").upper() == "COMPLETED"
+                    and t.get("currentTask")), None)
+    if mt.get("ok") and (mdata.get("first") or pending):
+        pause()
+        reply = call(s, cfg, "do_meet", retries=0)
+        _note_token(res, reply)
+        if show("领取新人见面礼", reply):
+            pdata = reply.get("data") if isinstance(reply.get("data"), dict) else {}
+            nxt = str(pdata.get("taskName") or "")
+            fodder = (pending or {}).get("fodder")
+            if fodder is not None and str(fodder).strip().isdigit():
+                res["meet_received"] = int(fodder)
+            res["meet_round"] = str((pending or {}).get("taskName") or nxt or "见面礼")
+            print("     已领取见面礼" + (f"，解锁 {nxt}" if nxt else ""))
+        else:
+            print("  -  领取见面礼失败，继续检查签到前置")
+    elif not mt.get("ok"):
+        show("新人轮次查询", mt)
+        _note_token(res, mt)
+    else:
+        print("  -  没有待领的见面礼轮次")
+
+    pause()
+    si = call(s, cfg, "sign_info")
+    if si.get("ok") or str(si.get("code")) != "1600":
+        return si
+
+    idx = call(s, cfg, "index_info")
+    idata = idx.get("data") if idx.get("ok") and isinstance(idx.get("data"), dict) else {}
+    first = idata.get("first")
+    try:
+        fodder = int(idata.get("fodderSurplus") or 0)
+    except (TypeError, ValueError):
+        fodder = 0
+    if first is True and fodder >= 50:
+        print(f"  -  签到仍回 1600，补一次首次喂养（当前 {fodder} 饲料，-50）")
+        pause()
+        reply = call(s, cfg, "single_feed", retries=0)
+        _note_token(res, reply)
+        if show("首次喂养", reply):
+            try:
+                res["feeds"] = int(res.get("feeds") or 0) + 1
+            except (TypeError, ValueError):
+                res["feeds"] = 1
+        else:
+            print("  -  首次喂养失败")
+    else:
+        print(f"  -  首次喂养状态 first={first}，饲料 {fodder}，无法自动补喂")
+
+    pause()
+    return call(s, cfg, "sign_info")
+
+
 def track_daily(key, daily_list=None, lucky=None, sign=None,
                 feed_reward=None, feed_reward_checked=False):
     """记录每日三档奖励（150/250/350 饲料）、连续签到与福袋进度，供控制台展示。
@@ -1026,10 +1092,20 @@ def main():
 
     pause()
     si = call(s, cfg, "sign_info")
+    if not si["ok"] and str(si.get("code")) == "1600":
+        if args.dry_run:
+            print("  -  新人签到前置任务未完成（需先领见面礼并完成首次喂养），"
+                  "--dry-run 不执行")
+        else:
+            si = unlock_newbie_sign(s, cfg, key, res)
+            info2 = call(s, cfg, "index_info")
+            d2 = info2.get("data") if info2.get("ok") and isinstance(info2.get("data"), dict) else None
+            if d2 is not None:
+                res["fodder"] = d2.get("fodderSurplus")
     signed = False
     sign_open = False
     sign_data = None
-    if si["ok"] and isinstance(si["data"], dict):
+    if isinstance(si, dict) and si.get("ok") and isinstance(si.get("data"), dict):
         d = si["data"]
         signed = str(d.get("todaySign")) == "True"
         sign_open = str(d.get("openSignTime")) == "True"

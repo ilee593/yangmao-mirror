@@ -200,7 +200,7 @@ class TestSettingsPage(unittest.TestCase):
 
     def test_sidebar_has_settings(self):
         self.assertIn('data-p="settings"', self.html)
-        self.assertIn("settings:'设置'", self.html)
+        self.assertIn("settings:'自动化与设置'", self.html)
 
     def test_push_fields_exist(self):
         for i in ("sBark", "sSendkey", "sPushplus"):

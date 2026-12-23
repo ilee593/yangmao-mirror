@@ -2147,7 +2147,8 @@ class TestExtendedActivitiesWiring(unittest.TestCase):
 
     def test_dashboard_has_games_page_and_action(self):
         html = dashboard.load_frontend_bundle()
-        self.assertIn('id="p-games"', html)
+        self.assertIn('id="p-activities"', html)
+        self.assertIn('data-act-group="extra"', html)
         self.assertIn("games_run", html)
         self.assertIn('id="gmFile"', html)
         self.assertIn("MobileMorning", html)  # 拓展活动已并进晨间一站式任务

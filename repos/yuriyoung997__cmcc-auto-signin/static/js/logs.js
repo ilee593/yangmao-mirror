@@ -34,7 +34,7 @@ function _updateLogCount(shownLen){
 }
 export function setLogLevel(lvl,btn){
   _logLevel=lvl;
-  document.querySelectorAll('#p-logs .flt').forEach(b=>b.classList.toggle('on',b===btn));
+  document.querySelectorAll('#it-logs .flt').forEach(b=>b.classList.toggle('on',b===btn));
   renderLogList();
 }
 export function renderLogList(){

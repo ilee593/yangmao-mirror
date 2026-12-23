@@ -17,9 +17,12 @@ dashboard.py —— 中国移动自动签到 · 图形控制台（Web 版）
 放置：与 run_all.py 同目录，双击 run_gui.bat 或 python dashboard.py
 """
 
+from __future__ import annotations
+
 import argparse
 import contextlib
 import copy as _copy_mod
+import hashlib
 import importlib.util
 import io
 import ipaddress
@@ -32,7 +35,7 @@ import sys
 import threading
 import time
 import webbrowser
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import urllib.request
@@ -394,6 +397,44 @@ def _pythonw() -> str:
     return platform_pythonw()
 
 
+# 设备指纹摘要用的字段（只取「同一台设备」的判定依据，不含 ak/ua 等）
+_DEVICE_FINGERPRINT_KEYS = ("sn", "imei", "cid", "ctid")
+# xk_shared_with 最多列几个（界面只做互踢预警，列全了反而看不清）
+XK_SHARED_MAX = 5
+
+
+def _device_group(device) -> str:
+    """设备指纹摘要（sha256 前 10 位）。
+
+    只给前端做「同设备分组 / 互踢预警」，**不暴露 imei / cid 原值**；
+    指纹字段全空时返回空串（该号没导入过设备）。
+    """
+    if not isinstance(device, dict):
+        return ""
+    parts = [str(device.get(k) or "").strip() for k in _DEVICE_FINGERPRINT_KEYS]
+    if not any(parts):
+        return ""
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:10]
+
+
+def _device_model(device) -> str:
+    """机型标识（如 iPhone11,6）。
+
+    只放行「看起来像机型名」的值：像 imei / cid 那样的长十六进制串一律不给，
+    免得配置里把标识塞进 sn 时把它原样吐给页面。
+    """
+    if not isinstance(device, dict):
+        return ""
+    sn = str(device.get("sn") or "").strip()
+    if not sn or len(sn) > 32:
+        return ""
+    if re.fullmatch(r"[0-9A-Fa-f]{16,}", sn):        # imei / cid 这类标识，不给
+        return ""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ,._\-]*", sn):
+        return ""
+    return sn
+
+
 def scan_accounts():
     """返回 [{key, plat, file, phone, token_state}]
 
@@ -402,6 +443,7 @@ def scan_accounts():
     每个账号都该显示「已配置」，不能逼用户一个账号一个账号重复填。
     """
     out = []
+    xk_rows = []          # (xk, out 下标)：算「谁和谁共用同一个 xk」用
     gs = _cached_settings(copy=False) or {}     # 只读
     for plat, d, field in (("qwhdhub", _data_root() / "configs", "app_token"),
                            ("BASS", _data_root() / "configs_fj", "bearer_token")):
@@ -413,6 +455,7 @@ def scan_accounts():
             state = "empty" if (not tok or "<" in tok) else "filled"
             # 只报「有没有配推送」，不把 Bark 地址 / SendKey 本身吐给页面
             prov, city = region.of_config(cfg)
+            device = cfg.get("device")
             out.append({"key": f.stem, "plat": plat, "file": str(f.relative_to(_data_root())),
                         "phone": str(cfg.get("phone") or ""), "token_state": state,
                         "province_code": prov, "city_code": city,
@@ -422,7 +465,24 @@ def scan_accounts():
                         "has_sendkey": bool(str(gs.get("serverchan_sendkey") or
                                                 cfg.get("serverchan_sendkey") or "").strip()),
                         "has_pushplus": bool(str(gs.get("pushplus_token") or
-                                                 cfg.get("pushplus_token") or "").strip())})
+                                                 cfg.get("pushplus_token") or "").strip()),
+                        # 设备分组 / 互踢预警用的只读脱敏元数据（不暴露 imei、cid、xk 原值）
+                        "device_group": _device_group(device),
+                        "device_model": _device_model(device),
+                        "xk_shared_with": []})
+            xk = str(cfg.get("xk") or "").strip()
+            if xk:
+                xk_rows.append((xk, len(out) - 1))
+    # 共用同一个 xk 的其它账号（不含自身，排序，最多 XK_SHARED_MAX 个）
+    by_xk = {}
+    for xk, idx in xk_rows:
+        by_xk.setdefault(xk, []).append(idx)
+    for idxs in by_xk.values():
+        if len(idxs) < 2:
+            continue
+        for idx in idxs:
+            others = sorted({out[j]["key"] for j in idxs if j != idx})
+            out[idx]["xk_shared_with"] = others[:XK_SHARED_MAX]
     # 地区只在全国签到配置里有（抓包导入写入）；同号的福建活动配置借用它显示
     known = {a["phone"]: a for a in out if a["phone"] and a["province_code"]}
     for a in out:
@@ -609,7 +669,7 @@ SCHED_TASKS = tuple(v[0] for v in SCHED_DEF.values())
 # 推荐方案：一键配置全部时用的时刻。和 README / 文档里的说明保持一致。
 # Morning 放在 11:40：11:30~11:40 抓包发邮箱，MailWatch 自动导入，
 # 一张票覆盖 签到 → 消消乐 → 拓展 → 豆苗 → 领券 → 秒杀（脚本内部等到 11:59:50）。
-# DailyReward 按小时跑（BASS 票据按天有效，三档间隔 60 分钟是服务端硬约束）。
+# DailyReward 按小时跑（BASS 三档奖励间隔 60 分钟是服务端硬约束；Bearer 实测 ≥20 小时，过期可短信登录双出刷新）。
 SCHED_PLAN = [
     ("morning", "11:40"),
     ("daily", "06:00"),
@@ -646,8 +706,9 @@ GITHUB_REPO = "yuriyoung997/cmcc-auto-signin"
 
 
 def _ver_tuple(s: str) -> tuple:
-    """'v1.3' / '1.3.0' → (1, 3, 0)，用于比较。"""
-    return tuple(int(x) for x in re.findall(r"\d+", s or "")[:3]) or (0,)
+    """'v1.3' / '1.3.0' / '1.8.0.1' → 四段补零元组，用于比较（支持三段与四段版本）。"""
+    parts = tuple(int(x) for x in re.findall(r"\d+", s or "")[:4])
+    return parts + (0,) * (4 - len(parts))
 
 
 def _log_update(msg: str):
@@ -1439,6 +1500,229 @@ def _act_stop(body, accts):
     return {"ok": True, "msg": f"已请求停止「{label}」"}
 
 
+# ======================================================================
+# 短信验证码登录（cmcc_sms_login 的控制台入口）
+# ======================================================================
+#
+# 前端只传「configs 下的配置文件名」，这里负责：
+#   · 把配置名限制成已存在的 configs/<basename>.json（不接受任何路径分隔符，防目录穿越）；
+#   · 发验证码加内存冷却（防刷，只在内存里，不写盘）；
+#   · 登录成功后**先**趁新鲜窗口换福建 BASS，再写全国 app_token —— 顺序反了就错过窗口；
+#   · 任何返回文案都不带 app_token / bearer / 验证码，验证码也不写日志、不落盘。
+
+SMS_SEND_COOLDOWN_SECONDS = 60.0
+_SMS_SEND_LOCK = threading.Lock()
+_SMS_SEND_LAST = {}          # 配置名 -> 上次发起发送的时刻（内存，重启即清）
+
+
+def _sms_now() -> float:
+    """冷却计时用的时钟（单独包一层，测试可直接替换）。"""
+    return time.monotonic()
+
+
+def _sms_config_path(name):
+    """把前端传来的配置名限制成已存在的 configs/<basename>.json，非法返回 None。
+
+    只认纯文件名：不接受路径分隔符（../、configs/xxx）、不接受隐藏文件、
+    不接受非 .json；拼完还要确认落点仍在 configs 目录内。
+    """
+    raw = str(name or "").strip()
+    if not raw or "/" in raw or "\\" in raw:
+        return None
+    if raw.startswith(".") or not re.fullmatch(r"[A-Za-z0-9_\-.]+\.json", raw):
+        return None
+    root = (_data_root() / "configs").resolve()
+    f = (root / raw).resolve()
+    if root not in f.parents:
+        return None
+    return f if f.is_file() else None
+
+
+def _sms_load_account(name):
+    """读 configs 下的账号配置并做基本校验。
+
+    返回 (路径, 配置, 手机号, 错误文案)；成功时错误文案为空串。
+    """
+    path = _sms_config_path(name)
+    if path is None:
+        return None, None, "", "配置文件不存在或不在 configs 下（只接受 configs 下的文件名）"
+    cfg = load_json(path)
+    if not isinstance(cfg, dict):
+        return None, None, "", f"{path.name} 不是有效的 JSON 配置"
+    phone = str(cfg.get("phone") or "").strip()
+    if not re.fullmatch(r"1\d{10}", phone):
+        return None, None, "", f"{path.name} 缺少手机号（短信登录只刷新已有账号）"
+    if not str(cfg.get("xk") or "").strip():
+        return None, None, "", f"{path.name} 缺少 xk（请先用 HAR 导入一次设备）"
+    if not isinstance(cfg.get("device"), dict) or not cfg.get("device"):
+        return None, None, "", f"{path.name} 缺少设备指纹（请先用 HAR 导入）"
+    return path, cfg, phone, ""
+
+
+def _sms_module():
+    """按需导入短信登录模块（缺依赖时要能说清，不让 500 崩掉整个动作）。"""
+    import cmcc_sms_login
+    return cmcc_sms_login
+
+
+def _sms_redact(text, secrets) -> str:
+    """把文案里可能回显的票据 / 验证码换成 ***。"""
+    out = str(text or "")
+    for s in secrets:
+        if s:
+            out = out.replace(str(s), "***")
+    return out
+
+
+def _sms_clear_dead(rel_file: str):
+    """清掉该配置的死票标记（key 口径与 run_all._dead_key 一致）。
+
+    写入失败只留痕：这一步是「锦上添花」，不能把已经成功的登录报成失败。
+    """
+    try:
+        def _drop(d):
+            d.pop(rel_file, None)
+        update_json(_data_dir() / "dead_tokens.json", _drop, default={})
+    except Exception as exc:
+        _swallow("sms_login.dead_tokens", exc)
+
+
+def _sms_mark_token_ok(plat: str, key: str, field: str):
+    """把该号票据状态标回 ok（口径与 har_import._mark_verified 一致）。"""
+    stamp = datetime.now().strftime("%m-%d %H:%M")
+    try:
+        update_stats(stats_key(plat, key), **{field: "ok", field + "_at": stamp})
+    except Exception as exc:
+        _swallow("sms_login.stats", exc)
+
+
+def _act_sms_send(body, accts):
+    """下发短信验证码：{action:"sms_send", config:"3239.json"}。"""
+    path, cfg, phone, err = _sms_load_account(body.get("config"))
+    if err:
+        return {"ok": False, "err": err}
+    name = path.name
+    now = _sms_now()
+    with _SMS_SEND_LOCK:
+        last = _SMS_SEND_LAST.get(name)
+        if last is not None and now - last < SMS_SEND_COOLDOWN_SECONDS:
+            wait = int(SMS_SEND_COOLDOWN_SECONDS - (now - last)) + 1
+            return {"ok": False, "err": f"短信发送太频繁，请约 {wait} 秒后再试"}
+        _SMS_SEND_LAST[name] = now
+    try:
+        S = _sms_module()
+    except Exception as exc:
+        return {"ok": False, "err": f"短信登录模块不可用：{type(exc).__name__}"}
+    try:
+        res = S.send_sms_code(cfg, phone)
+    except Exception as exc:
+        return {"ok": False, "err": f"发送验证码失败：{type(exc).__name__}"}
+    res = res if isinstance(res, dict) else {}
+    if not res.get("ok"):
+        return {"ok": False, "err": "发送验证码失败：" + (str(res.get("msg") or "") or "接口未返回原因"),
+                "status": res.get("status", 0)}
+    return {"ok": True, "msg": "验证码已发送，请查收短信（验证码不要发给任何人）",
+            "status": res.get("status", 200)}
+
+
+def _sms_kicked_peers(accts, phone: str) -> list[str]:
+    """同一设备组（device_group）里的其他手机号（用于短信登录后「对方待复验」提示）。"""
+    target_groups = {str(a.get("device_group") or "") for a in (accts or [])
+                     if str(a.get("phone") or "") == phone} - {""}
+    if not target_groups:
+        return []
+    return sorted({str(a.get("phone") or "") for a in (accts or [])
+                   if str(a.get("phone") or "")
+                   and str(a.get("phone")) != phone
+                   and str(a.get("device_group") or "") in target_groups})
+
+
+def _act_sms_login(body, accts):
+    """短信验证码登录：{action:"sms_login", config:"3239.json", code:"123456"}。
+
+    成功标准只有一个：新的全国 app_token 写进了配置（save_app_token 内部会先
+    refreshSession 实测）。福建 BASS 是加分项，换不到 / 写不进都不影响成功。
+
+    返回带结构化状态：app_ok / bass_ok / partial（全国成功但 BASS 失败）/
+    kicked（同设备组其他号，前端可标「待复验」）；文案仍不泄露任何票据。
+    """
+    path, cfg, phone, err = _sms_load_account(body.get("config"))
+    if err:
+        return {"ok": False, "err": err, "app_ok": False}
+    code = str(body.get("code") or "").strip()
+    if not re.fullmatch(r"\d{4,8}", code):
+        return {"ok": False, "err": "验证码应为 4~8 位数字"}
+    try:
+        S = _sms_module()
+    except Exception as exc:
+        return {"ok": False, "err": f"短信登录模块不可用：{type(exc).__name__}"}
+    secrets = (code,)
+
+    try:
+        login = S.sms_login(cfg, phone, code)
+    except Exception as exc:
+        return {"ok": False, "err": f"登录失败：{type(exc).__name__}"}
+    login = login if isinstance(login, dict) else {}
+    token = str(login.get("app_token") or "")
+    if not login.get("ok") or not token:
+        return {"ok": False, "err": "登录失败：" + (_sms_redact(login.get("msg"), secrets)
+                                            or "接口未返回原因")}
+    secrets = (code, token)
+
+    # a) 先趁新鲜窗口换福建 BASS，再写盘 —— 顺序反了就可能错过窗口
+    try:
+        bass = S.fetch_bass_bearer(cfg, phone, token)
+        bass = bass if isinstance(bass, dict) else {}
+    except Exception as exc:
+        bass = {"ok": False, "msg": type(exc).__name__}
+
+    # b) 全国 app_token：save_app_token 内部 refreshSession 实测 + 备份 + 原子写
+    try:
+        saved = S.save_app_token(path, token, phone)
+    except Exception as exc:
+        return {"ok": False, "err": f"新票据保存失败（{type(exc).__name__}），配置未改动"}
+    saved = saved if isinstance(saved, dict) else {}
+    if not saved.get("ok"):
+        return {"ok": False, "err": "新票据未通过校验，配置未改动："
+                + _sms_redact(saved.get("msg"), secrets)}
+
+    notes = ["已更新全国票据"]
+    bass_ok = False
+    fj = _data_root() / "configs_fj" / path.name
+    fj_cfg = load_json(fj) if fj.is_file() else None
+    fj_ok = isinstance(fj_cfg, dict) and str(fj_cfg.get("phone") or "") == phone
+    # c) 福建 BASS：同名配置存在且手机号对得上才写
+    if bass.get("ok"):
+        bearer = str(bass.get("bearer_token") or "")
+        secrets = secrets + (bearer,)
+        if bearer and fj_ok:
+            try:
+                saved2 = S.save_bass_bearer(fj, bearer, phone, verify=True)
+            except Exception as exc:
+                saved2 = {"ok": False, "msg": type(exc).__name__}
+            saved2 = saved2 if isinstance(saved2, dict) else {}
+            if saved2.get("ok"):
+                bass_ok = True
+                notes.append("已同步福建 BASS")
+                _sms_clear_dead("configs_fj/" + fj.name)
+                _sms_mark_token_ok("BASS", fj.stem, "token_bass")
+            else:
+                notes.append("福建 BASS 未写入（" + _sms_redact(saved2.get("msg"), secrets)
+                             + "），需重新登录福建")
+        else:
+            notes.append("未找到手机号匹配的福建配置，BASS 未写入")
+    else:
+        notes.append("福建 BASS 换取失败（" + _sms_redact(bass.get("msg"), secrets)
+                     + "），需重新登录；全国票据已可用")
+
+    # d) 死票标记 + stats 状态：全国这边已经实测通过，可以标回 ok
+    _sms_clear_dead("configs/" + path.name)
+    _sms_mark_token_ok("qwhdhub", path.stem, "token_qwhd")
+    return {"ok": True, "msg": "；".join(notes), "app_ok": True,
+            "bass_ok": bass_ok, "partial": bool(fj_ok and not bass_ok),
+            "kicked": _sms_kicked_peers(accts, phone)}
+
+
 _ACTIONS = {
     "refresh_status": _act_refresh_status,
     "run_all": _act_run_all,
@@ -1470,6 +1754,8 @@ _ACTIONS = {
     "sched_unreg_all": _act_sched_unreg_all,
     "sched_refresh": _act_sched_refresh,
     "sched_unreg": _act_sched_unreg,
+    "sms_send": _act_sms_send,
+    "sms_login": _act_sms_login,
     "stop": _act_stop,
 }
 
@@ -1569,6 +1855,7 @@ def build_state():
         "xunbao": _cached_json(_data_dir() / "xunbao_state.json", {}, copy=False),
         "xxl": _cached_json(_data_dir() / "xxl_state.json", {}, copy=False),
         "awards": _awards_view(),
+        "v3": _v3_view(enriched, phones),
         "seckill_sessions": _list_seckill_sessions(),
         "sched": _sched_state(),
         "sched_read_ok": _SCHED_CACHE["ok"],
@@ -1718,6 +2005,222 @@ def _awards_view(limit=40) -> dict:
                                 for r in recs
                                 if str(r.get("at", "")).startswith(month)
                                 and r.get("need_recharge") and not r.get("ignored")]}
+
+
+def _v3_empty_metrics() -> dict:
+    return {"flow_mb": 0.0, "month_pkg_mb": 0.0, "pack_mb": 0.0, "day_mb": 0.0,
+            "fee_count": 0, "fee_yuan": 0.0,
+            "fee_big_count": 0, "fee_big_yuan": 0.0,
+            "fee_small_count": 0, "fee_small_yuan": 0.0}
+
+
+def _v3_bucket(r: dict) -> str:
+    """流量分桶：月包 / 券包（未标周期的券包、到店券、手气红包）/ 日包；话费回 fee。
+
+    与 2026-12 真实 awards.json 的 3+1 口径对齐：
+      月包 45.84GB / 券包 96.00GB / 日包 107.43GB / 话费 55 张 ¥12.79。
+    """
+    if r.get("kind") == "fee":
+        return "fee"
+    name = str(r.get("name") or "")
+    if "月包" in name:
+        return "month"
+    if "日包" in name:
+        return "day"
+    return "pack"
+
+
+def _v3_add_metric(acc: dict, rec: dict, bucket: str) -> None:
+    if rec.get("kind") == "flow":
+        mb = float(rec.get("mb") or 0)
+        acc["flow_mb"] += mb
+        key = {"month": "month_pkg_mb", "pack": "pack_mb", "day": "day_mb"}[bucket]
+        acc[key] += mb
+    else:
+        yuan = float(rec.get("yuan") or 0)
+        acc["fee_count"] += 1
+        acc["fee_yuan"] += yuan
+        if yuan >= 1:
+            acc["fee_big_count"] += 1
+            acc["fee_big_yuan"] += yuan
+        else:
+            acc["fee_small_count"] += 1
+            acc["fee_small_yuan"] += yuan
+
+
+def _v3_round_metrics(acc: dict) -> dict:
+    out = dict(acc)
+    for k in ("flow_mb", "month_pkg_mb", "pack_mb", "day_mb"):
+        out[k] = round(float(out[k]), 1)
+    for k in ("fee_yuan", "fee_big_yuan", "fee_small_yuan"):
+        out[k] = round(float(out[k]), 2)
+    return out
+
+
+def _v3_compact_record(r: dict) -> dict:
+    """一条到手记录（只含前端台账需要的字段，不带 URL / 内部标记）。"""
+    kind = "flow" if r.get("kind") == "flow" else "fee"
+    name = str(r.get("name") or "")
+    phone_raw = str(r.get("account") or "")
+    return {"at": str(r.get("at") or ""), "phone": phone_raw,
+            "tail": phone_raw[-4:] if len(phone_raw) >= 4 else phone_raw,
+            "src": str(r.get("source") or "其他"), "name": name, "kind": kind,
+            "mb": round(float(r.get("size_mb") or 0), 1) if kind == "flow" else 0.0,
+            "yuan": round(float(r.get("yuan") or 0), 2) if kind == "fee" else 0.0,
+            "bucket": _v3_bucket(r), "voucher": ("券" in name)}
+
+
+def _v3_view(raw_accounts: list, phones: dict, records: list | None = None) -> dict:
+    """给 v3.3 控制台的汇总口径（`/api/state` 的 `v3` 字段）。
+
+    到账流量按真实 2026-12 口径拆 月包 / 券包 / 日包；话费拆 大额(≥¥1) / 碎券；
+    只统计 `load_awards` 判为有效且非 ignored/need_recharge/非 flow|fee 的记录，
+    口径与 `_awards_view` 完全一致，不展示「待兑」等未同步状态。
+    """
+    today = TODAY()
+    month = today[:7]
+    if records is None:
+        try:
+            C = _common_for_awards()
+            records = _cached_value(C.AWARDS_FILE, C.load_awards, copy=False)
+        except Exception:
+            records = []
+
+    kpi_month = _v3_empty_metrics()
+    kpi_today = _v3_empty_metrics()
+    by_tail_month: dict = {}
+    by_tail_today: dict = {}
+    hist_dates = [(date.today() - timedelta(days=6 - i)).isoformat() for i in range(7)]
+    hist_idx = {d: i for i, d in enumerate(hist_dates)}
+    hist_by_tail: dict = {}
+    src_all: dict = {}
+    src_by_phone: dict = {}
+    ledger: list = []
+
+    for r in records:
+        if r.get("ignored") or r.get("need_recharge"):
+            continue
+        if r.get("kind") not in ("flow", "fee"):
+            continue
+        ledger.append(_v3_compact_record(r))
+
+    # 旧流水里可能只存了尾号 4 位（如 "6415"）：同一尾号在本批记录里只有唯一完整 11 位号时归并过去，
+    # 避免同一号既出现完整号又出现裸尾号（台账胶囊重复、来源占比/小计漏算）。
+    short_norm: dict = {}
+    for fp in {x["phone"] for x in ledger if len(x["phone"]) == 11}:
+        short_norm.setdefault(fp[-4:], []).append(fp)
+    for rec in ledger:
+        if len(rec["phone"]) != 11:
+            cand = short_norm.get(rec["phone"])
+            if cand and len(cand) == 1:
+                rec["phone"] = cand[0]
+                rec["tail"] = cand[0][-4:]
+
+    for rec in ledger:
+        tail = rec["tail"]
+        if rec["at"].startswith(month):
+            bucket = rec["bucket"]
+            _v3_add_metric(kpi_month, rec, bucket)
+            _v3_add_metric(by_tail_month.setdefault(tail, _v3_empty_metrics()), rec, bucket)
+            if rec["kind"] == "flow":
+                src = rec["src"]
+                mb = float(rec["mb"])
+                src_all[src] = src_all.get(src, 0.0) + mb
+                ph = rec["phone"]
+                if ph:
+                    d = src_by_phone.setdefault(ph, {})
+                    d[src] = d.get(src, 0.0) + mb
+        if rec["at"].startswith(today):
+            _v3_add_metric(kpi_today, rec, rec["bucket"])
+            _v3_add_metric(by_tail_today.setdefault(tail, _v3_empty_metrics()), rec, rec["bucket"])
+        day = rec["at"][:10]
+        if day in hist_idx and rec["kind"] == "flow":
+            h = hist_by_tail.setdefault(tail, [0.0] * 7)
+            h[hist_idx[day]] += float(rec["mb"])
+
+    def _mix(counter: dict) -> list:
+        return [{"name": k, "mb": round(float(v), 1)}
+                for k, v in sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+    # 账号级元数据（设备分组 / 共享设备号）解析成完整手机号
+    phone_of_key = {str(a.get("key") or ""): str(a.get("phone") or a.get("key") or "")
+                    for a in raw_accounts if a.get("key")}
+    by_phone_raw = {}
+    for a in raw_accounts:
+        p = str(a.get("phone") or a.get("key") or "")
+        if p:
+            by_phone_raw.setdefault(p, []).append(a)
+    device_peers = {}
+    for phone, items in by_phone_raw.items():
+        groups = {str(a.get("device_group") or "") for a in items} - {""}
+        peers = set()
+        for a in items:
+            for k in (a.get("xk_shared_with") or []):
+                p = phone_of_key.get(str(k), "")
+                if p and p != phone:
+                    peers.add(p)
+        if groups:
+            for other, oitems in by_phone_raw.items():
+                if other == phone:
+                    continue
+                if any(str(x.get("device_group") or "") in groups for x in oitems):
+                    peers.add(other)
+        device_peers[phone] = sorted(peers)
+
+    out_accounts = []
+    used_ids: set = set()
+    for p, g in phones.items():
+        phone = str(g.get("phone") or p or "")
+        plats = g.get("plats") or {}
+        nat = plats.get("qwhdhub")
+        bass = plats.get("BASS")
+        base = nat or bass or {}
+        phone_tail = phone[-4:] if len(phone) >= 4 else phone
+        aid = phone_tail or str(base.get("key") or phone)
+        if aid in used_ids:
+            aid = f"{aid}-{base.get('key') or len(used_ids)}"
+        used_ids.add(aid)
+        dev_items = [x for x in (nat, bass) if isinstance(x, dict)]
+        dev_src = next((x for x in dev_items if str(x.get("device_group") or "")), base)
+        mm = _v3_round_metrics(by_tail_month.get(phone_tail, _v3_empty_metrics()))
+        tm = _v3_round_metrics(by_tail_today.get(phone_tail, _v3_empty_metrics()))
+        hist = [round(float(x), 1) for x in hist_by_tail.get(phone_tail, [0.0] * 7)]
+        last_runs = [str((x.get("stats") or {}).get("last_run") or "")
+                     for x in (nat, bass) if isinstance(x, dict)]
+        last_run = max([x for x in last_runs if x] or [""])
+        out_accounts.append({
+            "id": aid, "key": str(base.get("key") or phone_tail),
+            "phone": phone, "tail": phone_tail,
+            "region": str(base.get("region") or ""),
+            "type": str(base.get("account_type") or "normal"),
+            "device_group": str(dev_src.get("device_group") or ""),
+            "device_model": str(dev_src.get("device_model") or ""),
+            "shared_with": device_peers.get(phone, []),
+            "has_nat": bool(nat), "has_bass": bool(bass),
+            "has_bark": any(bool(x.get("has_bark")) for x in dev_items),
+            "has_sendkey": any(bool(x.get("has_sendkey")) for x in dev_items),
+            "has_pushplus": any(bool(x.get("has_pushplus")) for x in dev_items),
+            "nat_file": str(nat.get("file") or "").replace("\\", "/") if isinstance(nat, dict) else "",
+            "bass_file": str(bass.get("file") or "").replace("\\", "/") if isinstance(bass, dict) else "",
+            "nat_key": str(nat.get("key") or "") if isinstance(nat, dict) else "",
+            "bass_key": str(bass.get("key") or "") if isinstance(bass, dict) else "",
+            "last_run": last_run,
+            "last_error": "",
+            "earn": {"month_mb": mm["flow_mb"], "month_pkg_mb": mm["month_pkg_mb"],
+                     "pack_mb": mm["pack_mb"], "day_mb": mm["day_mb"],
+                     "today_mb": tm["flow_mb"],
+                     "month_yuan": mm["fee_yuan"], "month_fee_n": mm["fee_count"],
+                     "today_yuan": tm["fee_yuan"], "today_fee_n": tm["fee_count"]},
+            "hist": hist,
+        })
+
+    return {"month": month, "today": today,
+            "kpi": {"month": _v3_round_metrics(kpi_month),
+                    "today": _v3_round_metrics(kpi_today)},
+            "accounts": out_accounts,
+            "ledger": {"records": ledger[:600]},
+            "source_mix": {"all": _mix(src_all),
+                           "by_phone": {ph: _mix(d) for ph, d in src_by_phone.items()}}}
 
 
 _SCHED_KIND_BY_NAME = {v[0]: k for k, v in SCHED_DEF.items()}

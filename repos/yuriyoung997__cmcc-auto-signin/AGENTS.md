@@ -20,8 +20,8 @@
 3. 不删除/削弱有效测试与安全校验；公共接口变更同步更新测试与本文件。
 4. 禁止提交真实手机号、Token、Cookie、HAR、账号配置、邮箱授权码；CI 不跑真实签到。
 5. 未在真机验证的平台功能须在 docs 中标记「未真机验证」，CI 通过不等于验证。
-6. 基线：`python -m pytest -q` **1091 passed, 1 skipped, 126 subtests**（项目 `.venv`，Python 3.12）；最低 Python 3.9，但 `run_all.py --app-keepalive` 需 3.12+（`ssl.OP_LEGACY_SERVER_CONNECT`）。
+6. 基线：`python -m pytest -q` **1218 passed, 1 skipped, 132 subtests**（项目 `.venv`，Python 3.12）；最低 Python 3.9，但 `run_all.py --app-keepalive` 需 3.12+（`ssl.OP_LEGACY_SERVER_CONNECT`）。
 7. 新活动 / 新平台要在 `region.ACTIVITIES` 登记适用地区（全国 / 省 / 地市），`tests/test_region.py` 会检查 `run_all.PLATFORMS` 无遗漏；有截止日期的活动填 `ends`，过期 `run_all` 自动跳过；地市活动自动运行时只跑已识别地区的号（`region.auto_gate`）。不要再在业务代码里写死省市编码。
 10. 活动登记以 `region.activity(id)` 为准（内置表 + 策略包覆盖），不要直接读 `region.ACTIVITIES[id]` 的字段；开不开看 `region.offline(id)`。策略包只承载数据：新增可改参数要在 `strategy.PARAMS` 登记校验器（地址类必须锁主机和路径前缀），不得让包里的内容被执行或决定请求发往未登记的主机。私钥不进仓库。
 8. 账号目录枚举一律用 `common.account_configs()`（自动跳过 `_` 开头的元数据如 `_device.json`），不要再写裸 `glob("*.json")`。
-9. 涉及认证/安全边界的变更须经 Codex 审查。
+
