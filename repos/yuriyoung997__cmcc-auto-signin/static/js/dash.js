@@ -667,12 +667,13 @@ export function closeDrawer(){
 export function openDrawer(id,focusSms){
   const a=v3View().accounts.find(x=>String(x.id)===String(id));
   if(!a)return;
+  const sameAccount=activeDrawerId===String(id);
   _drawerPrevFocus=document.activeElement;
   activeDrawerId=String(id);
   _drawerSmsMsg=null;
   const sc=$('drawerScrim'); if(!sc)return;
   sc.classList.add('on');
-  renderDrawer();
+  renderDrawer({keepCode:sameAccount});
   syncModalInert();
   const target=focusSms?$('drSmsCode'):$('btnDrClose');
   if(target)try{target.focus();}catch(_){}
@@ -756,7 +757,8 @@ function drawerBody(m){
     </div>`;
 }
 
-export function renderDrawer(){
+export function renderDrawer(opts){
+  const keepCode=!opts||opts.keepCode!==false;
   const sc=$('drawerScrim'); if(!sc||!sc.classList.contains('on'))return;
   const a=v3View().accounts.find(x=>String(x.id)===String(activeDrawerId));
   if(!a){closeDrawer();return;}
@@ -767,11 +769,11 @@ export function renderDrawer(){
     sub.textContent=`${a.region||'地区未识别'} · ${a.shared_with.length?'共用设备':(a.device_model?'独立设备':'未录入设备')}`
       +(a.device_model?` ${a.device_model}`:'');
   }
-  const prev=$('drSmsCode');
+  const prev=keepCode?$('drSmsCode'):null;
   const keep=prev?prev.value:'';
   setHtml('drBody',drawerBody(m));
   const now=$('drSmsCode');
-  if(now&&keep)now.value=keep;   // 失败重试时保留已输入的验证码
+  if(now&&keep)now.value=keep;   // 仅在同一账号失败重试/轮询重绘时保留已输入的验证码
   if(now&&!now.dataset.bound){
     now.dataset.bound='1';
     now.addEventListener('keydown',e=>{
@@ -803,6 +805,8 @@ export function drawerSmsLogin(file){
 }
 
 function onDrawerLoginOk(r){
+  const codeEl=$('drSmsCode');
+  if(codeEl)codeEl.value='';
   const a=v3View().accounts.find(x=>String(x.id)===String(activeDrawerId));
   const kicked=(Array.isArray(r&&r.kicked)&&r.kicked.length)?r.kicked:(a?a.shared_with:[]);
   if(kicked.length)markKicked(kicked);

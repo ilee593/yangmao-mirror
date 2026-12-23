@@ -40,7 +40,7 @@ BASS Bearer 可以用 App 的登录态换出来，但**只认刚刚完成官方 
 ```
 
 **关键坑（务实结论）**：
-- `reqBody.cellNum` 必须传**完整 11 位真实手机号**；传脱敏号（`184****3239`）会回「尊敬的用户，由于一段时间内您未进行任何操作，为保证账号安全，请重新登录」。HAR 90/95 里解出来的是真号，之前「要传脱敏号」的结论是误读。
+- `reqBody.cellNum` 必须传**完整 11 位真实手机号**；传脱敏号（如 `138****0001`）会回「尊敬的用户，由于一段时间内您未进行任何操作，为保证账号安全，请重新登录」。HAR 90/95 里解出来的是真号，之前「要传脱敏号」的结论是误读。
 - `loginByHangYan` 的 `openId` 用第 2 步**现取的** `openId`，不要固定用 HAR 里的旧值 `"1231"`；`appId` 固定 26。
 - 新鲜窗口很短：实测登录后 +4 分钟、+12 分钟可换出；隔 2.5 小时即使每 15 分钟 `refreshSession` 都成功也失败——`refreshSession` 不延长这个窗口。窗口内必须**先换 BASS 再写盘/做别的**，错过只能重新短信登录。
 - 外层请求体用 `x-qen=2` 标准 AES-CBC 即可，不需要 qen=14；LN 登录域与 COC 域都需要 Python 3.12+ 的 `LegacyTLSAdapter`（`OP_LEGACY_SERVER_CONNECT`）。
@@ -367,9 +367,9 @@ POST https://wap.fj.10086.cn/weixin/wxAppletService/bass/callService?math=<随�
 - 2026-11-26 真拆验证：4167 的小程序 token 拆 3239 发的包 → `0000`，到手
   「1GB流量日包」（prizeId=53，有效期 7 天）。发红包方按规则也得同等面值（服务端发放，
   程序侧观测不到）。
-- 抓包样本（均在微信接收目录 `D:/wechat/xwechat_files/wxid_r406l4jfoqgc22_e498/msg/file/2026-11/`）：
-  `ProxyPin11-26_19_16_01.har`（小程序查/拆包）、`ProxyPin11-26_19_22_39(1).har`
-  （APP 中奖记录+分享码）、`ProxyPin11-26_19_29_48.har`（APP token）。
+- 抓包样本（来自本地抓包文件，已脱敏归档，不入库）：
+  `sample_miniprogram.har`（小程序查/拆包）、`sample_app_records.har`
+  （APP 中奖记录+分享码）、`sample_app_token.har`（APP token）。
 
 ---
 

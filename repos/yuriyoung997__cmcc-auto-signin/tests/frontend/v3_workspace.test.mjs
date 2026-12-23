@@ -338,3 +338,19 @@ test('v3 收益来源占比条：全部 / 单号联动；搜索快捷键 "/" 聚
   assert.equal(document.getElementById('p-workspace').classList.contains('on'), true);
   assert.equal(document.activeElement && document.activeElement.id, 'acctSearch');
 });
+
+test('v3 抽屉验证码：登录成功后与切到另一账号时都必须清空', async () => {
+  await loadState();
+  // 1) 抽屉登录成功后（act 内部会先触发 pullState→renderDrawer 重建节点），新节点仍为空
+  cardOf(P1).click();
+  document.getElementById('drSmsCode').value = '123456';
+  mockAction = () => ({ ok: true, app_ok: true, bass_ok: true, partial: false, kicked: [], msg: '双出成功' });
+  document.getElementById('drBtnLogin').click();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(document.getElementById('drSmsCode').value, '');
+
+  // 2) 直接切换到另一个账号的抽屉时，不能带过上一个账号输入的验证码
+  document.getElementById('drSmsCode').value = '654321';
+  cardOf(P2).click();
+  assert.equal(document.getElementById('drSmsCode').value, '');
+});

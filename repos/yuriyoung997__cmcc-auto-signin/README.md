@@ -101,10 +101,9 @@
 | Android | 后续阶段，尚未开始 | — | 计划中 |
 | iOS | 不支持，也没有计划 | — | — |
 
-平台实现集中在 `cmcc_platform/` 适配层，业务脚本不直接出现 OS 专属调用；契约见
-[CONTRIBUTING_PLATFORM.md](docs/CONTRIBUTING_PLATFORM.md)。
+平台实现集中在 `cmcc_platform/` 适配层，业务脚本不直接出现 OS 专属调用。
 
-各平台安装、运行与验证清单见 [docs/README_PLATFORMS.md](docs/README_PLATFORMS.md)；[macOS](docs/platform/macos.md) · [Linux](docs/platform/linux.md) · [Docker](docs/platform/docker.md) · [发布流程](docs/release/RELEASING.md)。
+各平台安装、运行与验证清单见 [docs/README_PLATFORMS.md](docs/README_PLATFORMS.md)；[macOS](docs/platform/macos.md) · [Linux](docs/platform/linux.md) · [Docker](docs/platform/docker.md)。
 控制台默认只监听 127.0.0.1；非回环监听必须启用 token 认证，否则拒绝启动。
 
 ---
@@ -397,7 +396,7 @@ python cmcc_seckill.py --config configs/3239.json             # 等下一场自�
 ### 福袋与喂养策略
 
 - **福袋**：`GET /luckyBag/nearTrigger` → `{nextTriggerCount, currentFeedCount, needMoreFeeds}`，累计喂食达到门槛触发一次，门槛逐级递增（实测 300 → 500 → 800）。福袋开出的随机奖励目前接口不回传，脚本无法识别记账，需在 App 内查看。
-- **喂养**：`GET /stage/batchFeed` 每次消耗 250 饲料、计 5 次喂食、阶段进度 +250；已接入 `doMeet` 轮次解锁（老号返回 `1606 非新人` 自动跳过）。新人号 `sign_info` 回 `1600 前置任务未完成` 时，脚本会自动 `getMeetTask` → 领取见面礼 `doMeet`，仍失败再补一次首次喂养 `stage/feed`（`2026-12-23` HAR 实测 0160：见面礼 +100 饲料、首次喂养 -50 饲料后签到恢复），不会对 `first=false` 或饲料不足的号乱喂。
+- **喂养**：`GET /stage/batchFeed` 每次消耗 250 饲料、计 5 次喂食、阶段进度 +250；已接入 `doMeet` 轮次解锁（老号返回 `1606 非新人` 自动跳过）。新人号 `sign_info` 回 `1600 前置任务未完成` 时，脚本会自动 `getMeetTask` → 领取见面礼 `doMeet`，仍失败再补一次首次喂养 `stage/feed`（实测新人号：见面礼 +100 饲料、首次喂养 -50 饲料后签到恢复），不会对 `first=false` 或饲料不足的号乱喂。
 
 在控制台「设置 → 自动策略」保存后（存盘于 `gui_data/policy.json`），由 `MobileDailyReward` 自动读取执行：
 
@@ -526,9 +525,9 @@ python cmcc_sms_login.py --config configs/3239.json --login --save
 
 - **BASS 换票链**：短信登录成功 → `openidAndUnionidCreate`（`{cellNum: 完整11位真号, appId:"3998516324156551"}`）拿新 `openId` → `getBigNetToken`（`sourceid:"028002"`, 同 `appId`, 页面 `url`, **`cellNum` 必须是完整 11 位真号，不能传脱敏号**）拿 42 位 `YZsidssolg…` SSO → `loginByHangYan`（`appId:26`, `timestamp`, 新 `openId`, SSO）换 36 位 BASS Bearer。实测登录后 +4/+12 分钟仍可换，+2.5 小时即使 `refreshSession` 一直成功也失败——**`refreshSession` 不能延长 `getBigNetToken` 的新鲜窗口**，必须登录成功立刻换。
 - **登录域 110001 的旧误判**：曾以为 `110001 当前网络异常` 是 TLS/指纹问题；对照实测 `requests+LegacyTLSAdapter` 已能过 TLS 且 `curl_cffi` 会握手被拒，真正的卡点是手机号 RSA 加密与请求参数补齐。旧结论 `reqBody.cellNum` 要传脱敏号也是误读（HAR 90/95 解出的是完整 11 位真号）；传脱敏号只会回「请重新登录」。
-- **同设备互踢**：短信验证码登录是**真登录**（新会话），同设备/同 `xk` 多号可能互踢；后端用 `/api/state.v3` 的 `device_group` / `xk_shared_with`（`xk_shared_with` 原本是 key，前端统一解析成手机号）做脱敏设备分组与互踢预警。`0160/4167/5056` 当前共用 iPhone11,6 与同一个 `xk`，`3239` 是独立 iPhone18,2；短信登录成功后同设备其他号会立即标「待复验」。
+- **同设备互踢**：短信验证码登录是**真登录**（新会话），同设备/同 `xk` 多号可能互踢；后端用 `/api/state.v3` 的 `device_group` / `xk_shared_with`（`xk_shared_with` 原本是 key，前端统一解析成手机号）做脱敏设备分组与互踢预警。共用设备指纹与同一个 `xk` 的账号执行短信登录后，同设备其他号会立即标「待复验」；独立设备指纹的账号互不影响。
 - **keepalive 与统计时间戳**：`refreshSession` 是滑动续期（间隔必须 ≤15 分钟，30 分钟踩线），但不返回新 Cookie、不改变 `JSESSIONID`；`--app-keepalive` 本身不更新 `stats.json` 的 `token_qwhd_at` / `last_run`，所以工作台可能显示「待复验」而 keepalive 仍报「会话仍有效」——以最近一次实际运行/日志为准，点「再查一次」或跑一次全国签到会刷新状态。App 内切号或重新登录仍会让旧 `app_token` 立即失效。
-- **福建养成新人前置**：0160 这类新人号 `getSignInfo` 回 `1600 前置任务未完成` 不是票失效。实测流程：`getMeetTask` 显示 `first=true` 且有「见面礼」`COMPLETED` → `doMeet` 领取（+100 饲料，解锁第一轮）→ 首次 `stage/feed`（-50 饲料，`first` true→false）→ `sign_info` 恢复 `0000`。脚本只在仍回 1600 时做这两步，`first=false` 或饲料 <50 不乱喂；老号 `getMeetTask` 回 `1606 非新人` 自动跳过。
+- **福建养成新人前置**：新人号 `getSignInfo` 回 `1600 前置任务未完成` 不是票失效。实测流程：`getMeetTask` 显示 `first=true` 且有「见面礼」`COMPLETED` → `doMeet` 领取（+100 饲料，解锁第一轮）→ 首次 `stage/feed`（-50 饲料，`first` true→false）→ `sign_info` 恢复 `0000`。脚本只在仍回 1600 时做这两步，`first=false` 或饲料 <50 不乱喂；老号 `getMeetTask` 回 `1606 非新人` 自动跳过。
 - **到账台账口径**：`gui_data/awards.json` 只保留最近 600 条（约 30 天），界面写「近 600 条」不是完整历史；已删配置的历史号码仍留在流水里，月度总数与「全部号码」小计必须按流水统计（不能只按当前配置号求和，否则对不上），旧流水里的 4 位裸尾号会按同尾号唯一完整号归并。`common.load_awards()` 会按最新规则重判：付费/有门槛券、话费手气红包与旧的「需激活」记录被剔除；v1.8.0 起新领到的「需激活」奖会自动激活，激活成功后才入账。分类只按名称可确定的信息：流量拆 **月包 / 券包 / 日包**，话费拆 **大额 ≥¥1 / 碎券**，名称含「券」标 **券类**、否则 **直充包**；手厅兑换状态没有同步接口，**不要写「待兑」**。
 - **前端 v3.3 口径**：8 页旧入口统一映射到四页；工作台 4 格 KPI、单号卡片、抽屉、台账小计都读 `/api/state.v3`（老后端缺 `v3` 时前端用 `awards.recent` 近似兜底）。台账默认**仅本月 + 按天/号/来源合并**，可切近 600 条/逐条；台账小计按流水现算，保证「全部号码」与顶部 KPI 对平；来源占比条随单号联动。旧 8 页测试与 `tests/browser_smoke.py` 选择器已同步到四页结构。
 
@@ -741,7 +740,7 @@ python cmcc_xiaoxiaole.py --config configs_fj/3239.json --detect-level --times 5
 
 ### 文档索引（[docs/](docs/)）
 
-- **多平台与发布**：[docs/README_PLATFORMS.md](docs/README_PLATFORMS.md)（多平台安装、远程安全与验证清单） · [docs/CONTRIBUTING_PLATFORM.md](docs/CONTRIBUTING_PLATFORM.md)（适配层契约） · [docs/release/RELEASING.md](docs/release/RELEASING.md)（多平台发布与人工审批流程）
+- **多平台**：[docs/README_PLATFORMS.md](docs/README_PLATFORMS.md)（多平台安装、远程安全与验证清单）
 - [docs/qwhdhub.md](docs/qwhdhub.md) —— 全国签到平台端点与凭证获取
 - [docs/bass.md](docs/bass.md) —— 福建站养成游戏、流量银行、抽奖、消消乐、手气红包拆包（含 APP / 小程序双 token 分工与实测失败码）
 - [docs/seckill.md](docs/seckill.md) —— 每周秒杀接口细节
@@ -762,7 +761,7 @@ python tests/browser_smoke.py                # 可选：真实浏览器冒烟（
 所有单元测试均使用临时目录与假响应，**不读取 `configs/`、不发起任何真实网络请求**。`tests/_guard.py` 通过审计钩子硬性禁止测试写入真实的 `gui_data/`、`configs/`、`configs_fj/` 与凭证缓存，任何遗漏都会直接报错。仓库配置了仅用于测试和构建产物的 GitHub Actions：
 
 - `.github/workflows/tests.yml`：单元测试覆盖 Windows / Linux（x64、arm64）/ macOS（arm64、x86_64）共 5 个 runner × Python 3.9/3.12，另设 `ruff` 代码检查与 `js-lint` 前端 ESLint + 行为测试 job。
-- `.github/workflows/release.yml`：构建 Windows x64、macOS arm64/x86_64、Linux x64/arm64 产物与 Docker 多架构镜像并生成 `SHA256SUMS.txt`；默认仅上传 artifact，正式发布需手动勾选并经 `release` environment 人工审批（详见 [docs/release/RELEASING.md](docs/release/RELEASING.md)）。
+- `.github/workflows/release.yml`：构建 Windows x64、macOS arm64/x86_64、Linux x64/arm64 产物与 Docker 多架构镜像并生成 `SHA256SUMS.txt`；默认仅上传 artifact，正式发布需手动勾选并经 `release` environment 人工审批。
 
 - `tests/test_regressions.py`：覆盖真实修复过的回归缺陷（保活参数丢失、消消乐退出码、HAR 签发时刻跨号污染、并发写状态冲突、路径穿越与跨站请求、冻结态计划任务解释器、停止按钮终止孙子进程、首屏阻塞、全新安装建号等）。
 - `tests/test_ui.py`：守卫前端界面契约（中文标题、待办条、真实任务状态、不暴露命令行参数、消消乐默认不勾、忙时按钮置灰、ES 模块分层与 `data-act` 委托完整性、无内联事件与裸 HTML 拼接、`rem` 缩放与外观弹层契约等）。

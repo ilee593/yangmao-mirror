@@ -20,4 +20,3 @@
 | [platform/macos.md](platform/macos.md) | macOS 打包、launchd 适配与未验证清单 |
 | [platform/linux.md](platform/linux.md) | Linux 无头入口、systemd 与打包 |
 | [platform/docker.md](platform/docker.md) | Docker / NAS 部署与反向代理 |
-| [CONTRIBUTING_PLATFORM.md](CONTRIBUTING_PLATFORM.md) | 适配层契约与新增平台步骤 |

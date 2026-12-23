@@ -347,7 +347,7 @@ def handle_meet(s, cfg, key, res, dry_run):
 def unlock_newbie_sign(s, cfg, key, res):
     """新人号 sign_info 回 1600（前置任务未完成）时，自动完成解锁动作。
 
-    2026-12-23 19:40 HAR 实证（0160）：页面先领「见面礼」轮次（doMeet，+100 饲料，
+    实证流程：页面先领「见面礼」轮次（doMeet，+100 饲料，
     解锁「第一轮」），再在首页首次喂养一次（stage/feed，-50 饲料），之后
     sign/getSignInfo 才从 1600 恢复为 0000。两步都只在仍回 1600 时按状态补做，
     首次喂养后 index_info.first=False，不会重复消耗饲料。

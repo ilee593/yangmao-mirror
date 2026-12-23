@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Windows 零回退审计（2026-12-05）。
 
-对应 docs/audit/windows-regression.md。全部用 mock / 环境变量模拟，
+全部用 mock / 环境变量模拟，
 不真实调用 schtasks、不注册计划任务、不写项目数据。
 
 基线：main（f97060f）。下面 _baseline_* 三个函数是从 `git show main:dashboard.py`

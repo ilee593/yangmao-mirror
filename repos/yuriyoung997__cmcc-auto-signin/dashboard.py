@@ -83,7 +83,7 @@ IS_WIN = os.name == "nt"
 #
 # 远程/容器部署时允许改绑定地址，但非回环地址必须提供 Bearer token，
 # 且每个请求（含 GET）都要同时通过 Host/Origin 白名单与 token 校验。
-# 白名单必须显式配置，绝不从请求头推导（见 docs/audit/security.md）。
+# 白名单必须显式配置，绝不从请求头推导。
 DEFAULT_HOST = "127.0.0.1"
 TOKEN_ENV = "CMCC_DASH_TOKEN"
 TOKEN_FILE_ENV = "CMCC_DASH_TOKEN_FILE"

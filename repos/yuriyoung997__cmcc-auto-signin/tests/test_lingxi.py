@@ -191,7 +191,7 @@ def _full_har_entries():
                    headers=[{"name": "cookie",
                              "value": "JSESSIONID=abc; UID=uid123; ticketID=NingBo"}]),
         _har_entry("https://wx.10086.cn/qwhdhub/api/mark/user/info",
-                   response=json.dumps({"data": {"nickName": "173****4167"}})),
+                   response=json.dumps({"data": {"nickName": "138****1234"}})),
         _har_entry("https://wx.10086.cn/api/nguac/model/sso/jsession",
                    body={"jsessionid": "js", "uid": "uid123"},
                    response=json.dumps({"rtnCode": "0", "bean": {"authCode": "auth"}})),
@@ -208,7 +208,7 @@ def _full_har_entries():
 
 def test_extract_har_all_tokens(tmp_path):
     info = cmcc_lingxi.extract_har(_write_har(tmp_path, _full_har_entries()))
-    assert info["phone_tail"] == "4167"
+    assert info["phone_tail"] == "1234"
     assert info["app_token"].startswith("JSESSIONID=abc")
     assert info["app_session"].startswith("JSESSIONID=abc")
     assert info["qwqd_session"] == "qs"

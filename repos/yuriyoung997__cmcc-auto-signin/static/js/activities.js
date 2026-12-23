@@ -486,7 +486,10 @@ async function doSmsLogin(file,codeId,btnId,onErr,onOk){
   try{r=await act({action:'sms_login',config:smsConfigName(file),code});}
   finally{_smsBusy=false;}
   if(r&&r.ok){
-    if(inp)inp.value='';                       // 用完即清，不留验证码
+    // act() 返回前会触发 pullState()→renderDrawer() 重建输入框，这里必须同时清掉实时节点
+    const live=$(codeId);
+    if(inp)inp.value='';
+    if(live)live.value='';
     stopSmsCountdown();
     onOk(r);
   }else{

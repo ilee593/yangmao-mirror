@@ -24,7 +24,6 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 TEMPLATE = ROOT / "docs" / "release" / "RELEASE_NOTES_TEMPLATE.md"
-RELEASING = ROOT / "docs" / "release" / "RELEASING.md"
 VERSION_SCRIPT = ROOT / "tools" / "check_version.py"
 
 ACTION_REF = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@v\d+$")
@@ -251,10 +250,9 @@ class ArtifactAndSummaryTest(unittest.TestCase):
         joined = "\n".join(beta_lines)
         for platform in ("macOS", "Linux", "Docker"):
             self.assertIn(platform, joined, f"{platform} 未标注 Beta")
-        self.assertTrue(RELEASING.is_file())
 
-    def test_releasing_doc_mentions_manual_gate(self):
-        text = RELEASING.read_text(encoding="utf-8")
+    def test_workflow_mentions_manual_gate(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("environment: release", text)
         self.assertIn("publish", text)
         self.assertIn("push_docker", text)

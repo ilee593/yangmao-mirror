@@ -18,8 +18,7 @@
 | Android | 后续阶段，尚未开始 | — | 计划中 |
 | iOS | 不支持，也没有计划 | — | — |
 
-平台实现集中在 `cmcc_platform/` 适配层，业务脚本不直接出现 OS 专属调用；契约见
-[CONTRIBUTING_PLATFORM.md](CONTRIBUTING_PLATFORM.md)。
+平台实现集中在 `cmcc_platform/` 适配层，业务脚本不直接出现 OS 专属调用。
 
 ## 2. 各平台验证状态
 
@@ -202,7 +201,3 @@ CMCC_ENABLE_WIP='*' python run_all.py           # 全部开启（仅开发者使
 - [platform/macos.md](platform/macos.md) — macOS 打包、launchd 审查与未验证清单
 - [platform/linux.md](platform/linux.md) — 无头入口、systemd、打包与未验证清单
 - [platform/docker.md](platform/docker.md) — 镜像、compose、NAS 与反向代理
-- [audit/core.md](audit/core.md) — 平台耦合审计与验证边界
-- [audit/security.md](audit/security.md) — 远程控制台安全要求
-- [audit/ci-baseline.md](audit/ci-baseline.md) — CI/发布基线与缺口
-- [CONTRIBUTING_PLATFORM.md](CONTRIBUTING_PLATFORM.md) — 适配层契约与新增平台步骤
