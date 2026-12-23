@@ -1,19 +1,19 @@
 {
-  "time": "2026-12-24 02:44",
+  "time": "2026-12-24 04:07",
   "date": "2026-12-24",
   "repo_url": "https://github.com/ilee593/yangmao-mirror/tree/mirror",
   "total_added": 0,
-  "total_updated": 14,
-  "total_deleted": 7,
-  "changed": true,
+  "total_updated": 0,
+  "total_deleted": 0,
+  "changed": false,
   "repos": [
     {
       "repo": "yuriyoung997/cmcc-auto-signin",
       "status": "ok",
       "branch": "main",
       "added": 0,
-      "updated": 14,
-      "deleted": 7,
+      "updated": 0,
+      "deleted": 0,
       "files": 185,
       "error": "",
       "upstream_at": "2026-12-24 00:17",
@@ -110,34 +110,5 @@
     }
   ],
   "failures": [],
-  "deleted": [
-    {
-      "repo": "yuriyoung997/cmcc-auto-signin",
-      "path": "AGENTS.md"
-    },
-    {
-      "repo": "yuriyoung997/cmcc-auto-signin",
-      "path": "docs/CONTRIBUTING_PLATFORM.md"
-    },
-    {
-      "repo": "yuriyoung997/cmcc-auto-signin",
-      "path": "docs/audit/ci-baseline.md"
-    },
-    {
-      "repo": "yuriyoung997/cmcc-auto-signin",
-      "path": "docs/audit/core.md"
-    },
-    {
-      "repo": "yuriyoung997/cmcc-auto-signin",
-      "path": "docs/audit/security.md"
-    },
-    {
-      "repo": "yuriyoung997/cmcc-auto-signin",
-      "path": "docs/audit/windows-regression.md"
-    },
-    {
-      "repo": "yuriyoung997/cmcc-auto-signin",
-      "path": "docs/release/RELEASING.md"
-    }
-  ]
+  "deleted": []
 }
