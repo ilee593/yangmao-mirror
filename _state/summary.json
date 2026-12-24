@@ -1,11 +1,11 @@
 {
-  "time": "2026-12-24 08:21",
+  "time": "2026-12-24 12:08",
   "date": "2026-12-24",
   "repo_url": "https://github.com/ilee593/yangmao-mirror/tree/mirror",
   "total_added": 0,
-  "total_updated": 0,
-  "total_deleted": 0,
-  "changed": false,
+  "total_updated": 1,
+  "total_deleted": 1,
+  "changed": true,
   "repos": [
     {
       "repo": "yuriyoung997/cmcc-auto-signin",
@@ -84,12 +84,12 @@
       "status": "ok",
       "branch": "main",
       "added": 0,
-      "updated": 0,
-      "deleted": 0,
-      "files": 47,
+      "updated": 1,
+      "deleted": 1,
+      "files": 46,
       "error": "",
-      "upstream_at": "2026-12-21 22:43",
-      "upstream_sha": "8c7685b"
+      "upstream_at": "2026-12-24 12:02",
+      "upstream_sha": "3efcc37"
     }
   ],
   "skipped": [
@@ -110,5 +110,10 @@
     }
   ],
   "failures": [],
-  "deleted": []
+  "deleted": [
+    {
+      "repo": "lcmovie/YYB-GO-Script-i",
+      "path": "idp-script/dx_hyr_12.py"
+    }
+  ]
 }
