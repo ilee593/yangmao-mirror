@@ -1,23 +1,23 @@
 {
-  "time": "2026-12-24 16:09",
+  "time": "2026-12-24 20:09",
   "date": "2026-12-24",
   "repo_url": "https://github.com/ilee593/yangmao-mirror/tree/mirror",
   "total_added": 0,
-  "total_updated": 0,
+  "total_updated": 2,
   "total_deleted": 0,
-  "changed": false,
+  "changed": true,
   "repos": [
     {
       "repo": "yuriyoung997/cmcc-auto-signin",
       "status": "ok",
       "branch": "main",
       "added": 0,
-      "updated": 0,
+      "updated": 2,
       "deleted": 0,
       "files": 185,
       "error": "",
-      "upstream_at": "2026-12-24 00:17",
-      "upstream_sha": "353f4ef"
+      "upstream_at": "2026-12-24 16:55",
+      "upstream_sha": "d37d0f1"
     },
     {
       "repo": "wsng911/CMCC-sign",

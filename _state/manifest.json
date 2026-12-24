@@ -375,7 +375,7 @@
         ".github/workflows/release.yml": "1a4c0acc20e4e02ee38d7d501d383f1f443db4f93298097e4b30b795c1c13839",
         ".github/workflows/tests.yml": "5d3bfaa041382ac1f565608929cd5e093b8d67c007361d4d47a2b5ad2ebdb5e6",
         ".gitignore": "02baf432c0e7a0e7501586c2875222dec68fd7bc92f51faff26437f0c67fa500",
-        "CHANGELOG.md": "d8384ca55484edefe366ffc5e8afad5dc534a980f97f958b6dd189366c1e37e7",
+        "CHANGELOG.md": "18d13f374f868fdc3840138d5d5934abcc79242df42ec681a22499dd9ceadf38",
         "Dockerfile": "0522b2a1e4f319e8ec21b206fbf9512ef3a75ee12a83c40d108bb38aaf32c71d",
         "LICENSE": "d273193cbc3773ccc64771acb840d5d93a798d3a5b30d564325c2edac8ddd1dd",
         "README.md": "facf9b03aaaab81ca050e64143aea33831afe979940b5940be3462c1d425a6cb",
@@ -412,7 +412,7 @@
         "cmcc_xunbao.py": "d75b798c250c779d713ddb7ca85a40c907e6e46bf6bb732fbb396631c7847ac9",
         "cmcc_zhangzhou.py": "eeee73c050a9855253d14bf0b5d00457ba4009bddce3d7686508c97f4ba3654c",
         "coc_crypto.py": "0ba7f565e79f0dfe2429e76d621f15cfc78ce57fb8877f44a54e5e6097a899de",
-        "common.py": "89587db74c1c6f8c565762d373a6e05daa7c5d12f78fcc88bab9e35bc85ff645",
+        "common.py": "45181df66511f21ed5f31f4ba3ddd6cbdc61ab0235013138d1536e12c129a354",
         "config.example.json": "0276b697fbe90d717e5b64ee45c25e8ade14f0b19803d632f1b4e5531f9b99a8",
         "config_fj.example.json": "fc0345c88327dd739ae2de85357806f6514f7494d2944ebf34cc1b24eef63894",
         "constraints-release.txt": "39d4ce68d4eee44b8e1ce84dd4423a82c10775f46e4b81572b84aca24d6c4b8b",
@@ -556,10 +556,10 @@
         "webauth.py": "6ed28c52be3aa889e98e4c817d140aaeb95a891b3e2e153ac77bcaf3d1a932f4",
         "签到领福利.spec": "734497f4164ccbb3ef0416b0cb0859f840a981a8bc23d8ed465c24c41d33eefb"
       },
-      "upstream_at": "2026-12-24 00:17",
-      "upstream_sha": "353f4ef"
+      "upstream_at": "2026-12-24 16:55",
+      "upstream_sha": "d37d0f1"
     }
   },
-  "synced_at": "2026-12-24T16:09:50+08:00",
+  "synced_at": "2026-12-24T20:09:48+08:00",
   "version": 1
 }
