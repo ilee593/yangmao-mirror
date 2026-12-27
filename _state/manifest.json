@@ -57,10 +57,11 @@
         "bilibili/daily.py": "2ed9433336fb038d9e13a54ef2c83f8a40fe59bcf9146f79fd88f0263103d40a",
         "bilibili/get_cookie.py": "76bd4d1349bbca464f603294b07030ff56b668b3fd337c552bf764a00aebc4e9",
         "bilibili/requirements.txt": "8e0e0fcb375a15e84d64fc13803395c87818164fedd4e4d035d4f8d0327034ef",
-        "bing/README.md": "b0aa5197b62dda50e8018dc1da04bad42e5ebb32a6f6322e6d1b1ad8e19f5b41",
-        "bing/config.example.yaml": "8d00f2132930ff3dd94c29002ecada0900341921e859837d648863530c4b6334",
-        "bing/daily.py": "4ba279bcaa55f34f5ded9d00b0979c6694f283ceef917f0e827ad0f62ce1b6bc",
+        "bing/README.md": "964ee31f9a205035b3832c28231c3dbf25122f1f3b971ce2df86bab91bdafeba",
+        "bing/config.example.yaml": "22fe3172c1ee0dd8683c29a2364305aa00ae220443ddf83c9fdf94e6f707e40b",
+        "bing/daily.py": "570bc78b68fbf57e039ca7a804ba105595e33bb66644b9f38d64eb16a2043d90",
         "bing/requirements.txt": "e1e20a0b88dbde96783eebf2ff9c2a92077e8c044bb6210ddbe7c9bcdf3e8030",
+        "bing/test_daily.py": "459b2081840a556bb7f3dd3d7e7bf54f459fcba8837d73e8c4bffec428ba7d03",
         "cmcc/README.md": "0a3f771d892383d8f51e6a9d7e33f0ac8940b37753d74f8d928e9dc51c9c427b",
         "cmcc/config.example.yaml": "19ecf29fee6b46223839c619cf3407f61e8aa1abc049bfcf3e1999d29a94f200",
         "cmcc/daily.py": "b5269733fc15bbe283ce7467af28ceae48452dbaefcd946da027caeefa22f7ef",
@@ -149,8 +150,8 @@
         "zhixuanbao/daily.py": "d998acfbb3d18527d5ca5a484c468f739eede28f8f17cbce6d89ca4b606b823d",
         "zhixuanbao/requirements.txt": "ed73ba11243a0099034f10ac500db984959bb8f37086532f864d75a3620916c8"
       },
-      "upstream_at": "2026-12-16 14:36",
-      "upstream_sha": "9017ee1"
+      "upstream_at": "2026-12-27 10:33",
+      "upstream_sha": "9161bb8"
     },
     "aliezencore/qingLongScripts": {
       "branch": "main",
@@ -560,6 +561,6 @@
       "upstream_sha": "d37d0f1"
     }
   },
-  "synced_at": "2026-12-27T08:23:31+08:00",
+  "synced_at": "2026-12-27T12:07:54+08:00",
   "version": 1
 }

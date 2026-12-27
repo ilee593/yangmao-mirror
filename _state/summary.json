@@ -1,11 +1,11 @@
 {
-  "time": "2026-12-27 08:23",
+  "time": "2026-12-27 12:07",
   "date": "2026-12-27",
   "repo_url": "https://github.com/ilee593/yangmao-mirror/tree/mirror",
-  "total_added": 0,
-  "total_updated": 0,
+  "total_added": 1,
+  "total_updated": 3,
   "total_deleted": 0,
-  "changed": false,
+  "changed": true,
   "repos": [
     {
       "repo": "yuriyoung997/cmcc-auto-signin",
@@ -71,13 +71,13 @@
       "repo": "WillpowerJin/ql-scripts",
       "status": "ok",
       "branch": "main",
-      "added": 0,
-      "updated": 0,
+      "added": 1,
+      "updated": 3,
       "deleted": 0,
-      "files": 115,
+      "files": 116,
       "error": "",
-      "upstream_at": "2026-12-16 14:36",
-      "upstream_sha": "9017ee1"
+      "upstream_at": "2026-12-27 10:33",
+      "upstream_sha": "9161bb8"
     },
     {
       "repo": "lcmovie/YYB-GO-Script-i",

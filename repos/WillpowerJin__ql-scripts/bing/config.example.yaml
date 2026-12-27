@@ -3,15 +3,17 @@
 
 accounts:
   - name: "主号"
-    # cn.bing.com 登录后的完整 Cookie（必须包含 _U）
-    # 推荐：F12 → Network → 刷新 → cn.bing.com 请求 → Headers → Request Headers → Cookie 整行复制
-    cookie: "MUID=xxxx; _U=xxxx; SRCHD=xxxx; SRCHUID=xxxx; SRCHUSR=xxxx; _EDGE_S=xxxx; ..."
+    # rewards.bing.com/earn 已登录页面的完整请求头 Cookie
+    # 推荐：F12 → Network → 刷新 → earn 文档请求 → Headers → Request Headers → Cookie 整行复制
+    # Rewards 会话不要求 _U；每日搜索还需要合并已登录 www.bing.com 的请求头 Cookie
+    # 搜索会话通常包含 _U。同名字段用必应搜索页面的值，保留 Rewards 独有字段。
+    cookie: "MUID=xxxx; SRCHD=xxxx; SRCHUID=xxxx; SRCHUSR=xxxx; ..."
 
   # - name: "小号"
-  #   cookie: "MUID=yyyy; _U=yyyy; ..."
+  #   cookie: "MUID=yyyy; SRCHD=yyyy; ..."
 
 # 执行参数
-search_times: 15          # 每日搜索目标次数（1–20，默认 15）
+search_times: 20          # 每日搜索目标次数（1–20，默认 20；当前每日上限 60 分）
 delay: "3-8"              # 任务间间隔秒（"最小-最大"）
 search_delay: "100-150"   # 每日搜索之间的间隔秒（积分约 1 分钟到账，太短会被丢弃）
 wait_seconds: 60          # 最终查积分前等待秒数（0 表示不等待）

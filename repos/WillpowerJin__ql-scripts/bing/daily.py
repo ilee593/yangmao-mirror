@@ -12,17 +12,17 @@ new Env('必应积分助手');
 
   每日搜索说明（2026-11 修复）：必应搜索积分不是请求 /search 就给分，计分依赖
   SERP 的 reportActivity 上报链（ncheader + reportActivity + rdr 二次跳转上报），
-  每次 +3 分、每日上限 15 分，积分约 1 分钟后到账。详见 do_search()。
+  每次 +3 分、每日上限以页面进度为准（当前为 60 分），积分约 1 分钟后到账。详见 do_search()。
   领取待领取积分，并展示连续打卡进度与今日未完成项。
 
 青龙环境变量（账号，必填，多账号 & / 换行 / # 分隔）：
-  BING_COOKIE   完整 Cookie（cn.bing.com，浏览器 F12 → Application → Cookies 全选复制）
+  BING_COOKIE   完整 Cookie（rewards.bing.com/earn，F12 → Network → 请求头 Cookie）
   兼容原变量：by（写法相同）
   或 BING_ACCOUNTS：
-    [{"name":"主号","cookie":"MUID=...; _U=..."}]
+    [{"name":"主号","cookie":"MUID=...; SRCHD=..."}]
 
 可选：
-  BING_SEARCH_TIMES        每日搜索目标次数（默认 15，最多 20）
+  BING_SEARCH_TIMES        每日搜索目标次数（默认 20，最多 20）
   BING_DELAY               搜索/任务间隔秒，格式 "3-8"（默认 3-8）
   BING_SEARCH_DELAY        每日搜索之间的间隔秒，格式 "100-150"（默认 100-150）
                            必应搜索积分约 1 分钟到账，间隔太短（如 3-8s）会被丢弃不计分
@@ -93,7 +93,7 @@ REPORT_ACTION_ID = "707e6eb15bdfdd5fba193f0a77e934f7018faf87ce"
 DEFAULT_BARK_SERVER = "https://api.day.app"
 DEFAULT_BARK_GROUP = "必应积分"
 DEFAULT_TIMEOUT = 20
-DEFAULT_SEARCH_TIMES = 15
+DEFAULT_SEARCH_TIMES = 20
 DEFAULT_DELAY_MIN = 3
 DEFAULT_DELAY_MAX = 8
 # 搜索积分到账约 1 分钟，间隔过短会被必应丢弃不计分（2026-11 实测 3-8s 时 5 次仅记 1 次）
@@ -106,11 +106,6 @@ MISSING_CONFIG_HINT = (
     "❌ 未找到账号配置。\n"
     "📝 青龙：设置 BING_COOKIE = 完整的 cn.bing.com Cookie（多账号 & 或换行分隔）\n"
     "📝 本地：cp config.example.yaml config.yaml 并填写"
-)
-
-PARTIAL_COOKIE_HINT = (
-    "Cookie 缺少 _U 登录态：可能只复制了部分 Cookie。请在浏览器 Network "
-    "面板复制完整请求头 Cookie，而不是 Applications 里的部分行"
 )
 
 REWARDS_SESSION_HINT = (
@@ -584,64 +579,86 @@ def _extract_serp_ig(html: str) -> str:
 
 
 def _report_search_activity(session: requests.Session, serp_url: str, ig: str,
-                            term: str, referer: str, ver: str) -> bool:
-    """复刻浏览器 SERP 的积分上报链（2026-11 抓包实测）：
+                            term: str, referer: str, ver: str,
+                            nc_iid: str = NC_HEADER_IID,
+                            report_iid: str = REPORT_IID) -> bool:
+    """复刻当前 SERP 的 ncheader + reportActivity 上报链。
 
-    POST /rewardsapp/ncheader?ver=<ver>&IID=SERP.5047&IG=<ig>&ajaxreq=1   body: wb=1;i=1;v=1
-    POST /rewardsapp/reportActivity?IG=<ig>&IID=SERP.5057&q=<term>&form=QBLH&ajaxreq=1
-         body: url=<SERP URL 二次编码>&V=web
+    IID 和 AppVer 必须来自当前页面。直接向 SERP 的最终站点 POST，禁止跟随
+    302；requests 会把重定向后的 POST 改成 GET 并丢弃 url 请求体。
     """
     headers = {
         "Referer": referer,
         "Content-Type": "application/x-www-form-urlencoded",
     }
+    parsed = urlparse(referer)
+    base = f"{parsed.scheme}://{parsed.netloc}" if parsed.netloc else BASE
     try:
-        session.post(
-            f"{BASE}/rewardsapp/ncheader",
-            params={"ver": ver, "IID": NC_HEADER_IID, "IG": ig, "ajaxreq": "1"},
+        nc = session.post(
+            f"{base}/rewardsapp/ncheader",
+            params={"ver": ver, "IID": nc_iid, "IG": ig, "ajaxreq": "1"},
             data=NC_HEADER_BODY,
             headers=headers,
             timeout=15,
+            allow_redirects=False,
         )
+        if nc.status_code != 200:
+            debug(f"ncheader 非 200: status={nc.status_code}")
+            return False
         body = "url=" + quote(serp_url, safe="") + "&V=web"
         r = session.post(
-            f"{BASE}/rewardsapp/reportActivity",
-            params={"IG": ig, "IID": REPORT_IID, "q": term, "form": "QBLH", "ajaxreq": "1"},
+            f"{base}/rewardsapp/reportActivity",
+            params={"IG": ig, "IID": report_iid, "q": term, "form": "QBLH", "ajaxreq": "1"},
             data=body,
             headers=headers,
             timeout=15,
+            allow_redirects=False,
         )
-        return r.status_code == 200
+        if r.status_code != 200:
+            debug(f"reportActivity 非 200: status={r.status_code}")
+            return False
+        unauthenticated = any(
+            re.search(rf'["\']?{key}["\']?\s*:\s*false', r.text or "", re.I)
+            for key in ("IsAuthenticated", "IsRewardUser")
+        )
+        if unauthenticated:
+            debug("reportActivity 返回必应搜索未登录：需要 www.bing.com 登录 Cookie")
+            return False
+        return True
     except Exception as exc:
         debug(f"reportActivity 异常: {exc}")
         return False
 
 
 def do_search(session: requests.Session, term: str) -> bool:
-    """执行一次会计分的搜索。
-
-    2026-11 实测：仅 GET /search 不计入每日搜索积分（青龙跑 15 次进度仍是 0/15），
-    真实浏览器靠 SERP 的 reportActivity 上报链计分：
-      SERP1 -> POST ncheader -> POST reportActivity
-      -> 客户端 rdr 跳转 SERP2(&rdr=1&rdrig=<IG1>) -> 第二轮 ncheader + reportActivity
-    积分约 1 分钟后到账（每次 3 分，每日上限 15 分）。
-    """
+    """执行一次搜索，并按当前 SERP 配置完成两轮计分上报。"""
     try:
         serp1 = f"{BASE}/search?q={quote(term)}&form=QBLH"
         r1 = session.get(serp1, headers=get_headers(PC_UA, f"{BASE}/"), timeout=15)
         if r1.status_code != 200:
             return False
-        ig1 = _extract_serp_ig(r1.text)
+        serp1 = r1.url or serp1
+        ig1, report_iid = extract_ig_iid(r1.text)
         if not ig1:
             return False
+        nc_iid = _extract_nc_iid(r1.text) or NC_HEADER_IID
         ver = _extract_nc_ver(r1.text)
-        _report_search_activity(session, serp1, ig1, term, serp1, ver)
+        _report_search_activity(
+            session, serp1, ig1, term, serp1, ver, nc_iid, report_iid
+        )
 
         serp2 = f"{serp1}&rdr=1&rdrig={ig1}"
         r2 = session.get(serp2, headers=get_headers(PC_UA, serp1), timeout=15)
-        ig2 = _extract_serp_ig(r2.text) or ig1
+        if r2.status_code != 200:
+            return False
+        serp2 = r2.url or serp2
+        ig2, report_iid2 = extract_ig_iid(r2.text)
+        ig2 = ig2 or ig1
+        nc_iid2 = _extract_nc_iid(r2.text) or nc_iid
         ver2 = _extract_nc_ver(r2.text)
-        return _report_search_activity(session, serp2, ig2, term, serp2, ver2)
+        return _report_search_activity(
+            session, serp2, ig2, term, serp2, ver2, nc_iid2, report_iid2
+        )
     except Exception as exc:
         log(f"  搜索异常: {exc}")
         return False
@@ -738,19 +755,34 @@ def get_daily_search_status(html: str) -> tuple[Optional[int], Optional[int]]:
 
 
 def _extract_nc_ver(html: str) -> str:
-    """从页面脚本配置里取 rewardsapp 的 ver，取不到用最近抓包值。"""
+    """从 SERP 提取当前 AppVer；旧版 ver 配置和最近抓包值作为兜底。"""
+    match = re.search(r'\b_G\.AppVer\s*=\s*"(\d{6,})"', html or "")
+    if match:
+        return match.group(1)
     match = re.search(r'"ver"\s*:\s*"(\d{6,})"', html or "")
     return match.group(1) if match else "76795586"
 
 
+def _extract_nc_iid(html: str) -> str:
+    """ncheader 的 IID 来自页面中的 nc_iid 元素。"""
+    tag = re.search(r'<[^>]*\bid=["\']nc_iid["\'][^>]*>', html or "", re.I)
+    if tag:
+        match = re.search(r'\b_iid=["\'](SERP\.\d+)["\']', tag.group(0), re.I)
+        if match:
+            return match.group(1)
+    return ""
+
+
 def extract_ig_iid(html: str) -> tuple[str, str]:
-    ig, iid = "", "SERP.5057"
-    match = re.search(r'IG["\s:=]+([A-Fa-f0-9]{32})', html)
-    if match:
-        ig = match.group(1)
-    match = re.search(r'IID["\s:=]+(SERP\.\d+)', html)
+    ig = _extract_serp_ig(html)
+    iid = REPORT_IID
+    match = re.search(r'\bwindow\.data_iid\s*=\s*["\'](SERP\.\d+)["\']', html or "")
     if match:
         iid = match.group(1)
+    else:
+        match = re.search(r'IID["\s:=]+(SERP\.\d+)', html or "")
+        if match:
+            iid = match.group(1)
     return ig, iid
 
 
@@ -1543,12 +1575,6 @@ def run_account(account: Account, cfg: AppConfig, check_only: bool = False) -> d
     }
 
     log(f"🔐 [{account.name}] 使用 Cookie 登录 cn.bing.com")
-    cookie_map = parse_cookie(account.cookie)
-    if not cookie_map.get("_U"):
-        result["message"] = PARTIAL_COOKIE_HINT
-        log(f"❌ [{account.name}] {result['message']}")
-        return result
-
     session = make_session(account.cookie)
     username = get_username(session)
     earn_html = get_earn_page(session)
@@ -1559,13 +1585,13 @@ def run_account(account: Account, cfg: AppConfig, check_only: bool = False) -> d
     result["username"] = username or ""
     result["points_before"] = points_before
 
-    if not username and not points_before:
-        result["message"] = "Cookie 无效或已过期（未获取到用户名/积分）"
-        log(f"❌ [{account.name}] {result['message']}")
-        return result
-
+    # Rewards 的新版会话可能不包含 _U，且必应首页不一定返回用户名。
+    # 以 /earn 的实际登录状态为准；0 积分也是有效结果。
     if not rewards_session_ok(session, earn_html):
-        result["message"] = REWARDS_SESSION_HINT
+        if not username and points_before is None:
+            result["message"] = "Cookie 无效或已过期（未获取到用户名/积分）"
+        else:
+            result["message"] = REWARDS_SESSION_HINT
         log(f"❌ [{account.name}] {result['message']}")
         return result
 
@@ -1607,9 +1633,10 @@ def run_account(account: Account, cfg: AppConfig, check_only: bool = False) -> d
         panel_html = r.text
     except Exception:
         pass
-    search_earned, search_limit = get_daily_search_status(panel_html)
-    if search_earned is None and earn_html:
-        search_earned, search_limit = get_daily_search_status(earn_html)
+    # /earn 提供当前账号的完整每日搜索进度；旧 flyout 面板可能仍显示 15 分旧上限。
+    search_earned, search_limit = get_daily_search_status(earn_html)
+    if search_earned is None:
+        search_earned, search_limit = get_daily_search_status(panel_html)
     result["search_before"] = search_earned
     result["search_limit"] = search_limit
 

@@ -8,7 +8,7 @@
 
 ## 会做什么
 
-1. **每日搜索**：先读页面已得积分，按积分缺口补搜（每次 +3 分，每日上限 15 分）
+1. **每日搜索**：先读页面已得积分，按积分缺口补搜（每次 +3 分，当前每日上限 60 分）
 
 > **2026-11 修复**：必应的搜索积分不是「请求 `/search` 就给分」。实测（真机抓包）
 > 计分依赖 SERP 页面的上报链：`POST /rewardsapp/ncheader` +
@@ -29,31 +29,30 @@
 
 ## 获取 Cookie（必填）
 
-推荐用 **Network 请求头复制**，这样能拿到 HttpOnly 的 `_U`，不会漏：
+推荐从 **已登录的 Rewards 页面**复制完整请求头，脚本会实际访问该页面验证会话：
 
-1. 浏览器登录 <https://cn.bing.com/>，确认右上角显示你的头像/账号名。
+1. 浏览器打开 <https://rewards.bing.com/earn>，确认页面能看到积分和任务。
 2. 按 `F12` 打开开发者工具，切到 **Network（网络）**。
-3. 刷新页面，点第一条 `cn.bing.com` 的请求（类型是 `document`）。
+3. 刷新页面，选择 `earn` 请求（类型是 `document`）。
 4. 在 **Headers → Request Headers** 里找到 `Cookie:`。
 5. 复制 `Cookie:` 冒号后面的**整行内容**，例如：
 
 ```text
-MUID=xxxx; _U=xxxx; SRCHD=xxxx; SRCHUID=xxxx; SRCHUSR=xxxx; _EDGE_S=xxxx; ...
+MUID=xxxx; SRCHD=xxxx; SRCHUID=xxxx; SRCHUSR=xxxx; ...
 ```
 
-> 关键：必须包含 `_U`（登录态，通常是 HttpOnly）。如果只有
-> `_EDGE_S`、`_SS`、`_RwBf` 等而没有 `_U`，说明只复制了一部分，脚本会提示
-> “Cookie 缺少 _U 登录态”。
+> **Rewards 与必应搜索是两个登录会话。** 新版 Rewards 会话可以在没有 `_U`、
+> `_C_Auth`、`MSPAuth` 的情况下正常完成每日集、精选和领取；脚本以 `/earn`
+> 页面的实际数据判断 Rewards 登录态。
+>
+> **每日搜索还要求 www.bing.com 已登录。** 如果搜索一直为 0 分，请打开
+> <https://www.bing.com/>，确认右上角已登录，再从该页的 Network 文档请求复制
+> 完整 `Cookie` 请求头。这份 Cookie 通常包含 `_U`。将它与 Rewards Cookie 合并：
+> 同名字段保留必应搜索页面抓到的值，Rewards 独有的字段继续保留。脚本会检查
+> `reportActivity` 返回的 `IsAuthenticated` / `IsRewardUser`，未登录会显示失败。
 
-> **rewards.bing.com 还需要单独登录**：如果 `--check` 提示
-> 「rewards.bing.com 仍要求登录」，说明 `cn.bing.com` 已登录但 Rewards 会话没建立。
-> 请在浏览器打开 <https://rewards.bing.com/earn>（必要时先点登录），确认能看到
-> 积分/任务后，按同样的 Network 方法复制**该页请求**的 `Cookie` 请求头。
-> 这份 Cookie 通常还要包含 `_C_Auth`、`.AspNetCore...`、`MSPAuth` 等 Rewards 会话字段。
-
-也可以用 **Application（应用） → Cookies → https://cn.bing.com** 逐行复制；
-每行是一个 `name=value`，用 `; ` 拼成一行即可。但表格容易漏行，建议优先用
-Network 请求头。
+也可以用 **Application（应用） → Cookies → https://rewards.bing.com** 逐行复制；
+每行是一个 `name=value`，用 `; ` 拼成一行即可。Network 请求头更不容易漏字段。
 
 Cookie 会过期，失效后脚本会提示重新抓取。建议每隔几周检查一次。
 
@@ -84,7 +83,7 @@ requests
 | `BING_COOKIE` | 必填，完整 Cookie（多账号用 `&`、换行或 `#` 分隔） |
 | `by` | 兼容原脚本变量名，写法相同 |
 | `BING_ACCOUNTS` | 可选，JSON 数组：`[{"name":"主号","cookie":"..."}]` |
-| `BING_SEARCH_TIMES` | 每日搜索最多尝试次数，默认 15（最多 20）；实际按积分缺口 ÷3 换算，一般 5 次即满 |
+| `BING_SEARCH_TIMES` | 每日搜索最多尝试次数，默认 20（最多 20）；实际按积分缺口 ÷3 换算，当前每日上限 60 分 |
 | `BING_DELAY` | 任务间间隔，默认 `3-8` |
 | `BING_SEARCH_DELAY` | 每日搜索之间的间隔，默认 `100-150` 秒（搜索积分约 1 分钟到账，间隔太短会被丢弃不计分） |
 | `BING_WAIT_SECONDS` | 最终查积分前等待秒，默认 60 |
@@ -157,16 +156,17 @@ python3 daily.py --debug
 
 ## 常见问题
 
-### `--check` 提示「Cookie 缺少 _U 登录态」
+### `--check` 提示「Cookie 无效或已过期」
 
-说明只复制了部分 Cookie。请用 Network → Request Headers → `Cookie:` 整行复制，
-不要逐行抄 Application 表格。
+重新打开 <https://rewards.bing.com/earn>，确认页面已登录并能显示积分/任务，
+再用 Network → Request Headers → `Cookie:` 整行复制。`_U` 可以缺失，脚本会
+直接验证 Rewards 会话。
 
 ### `--check` 提示「rewards.bing.com 仍要求登录」
 
-`cn.bing.com` 已登录，但 Microsoft Rewards 是另一个登录会话。请在浏览器打开
+当前 Cookie 未建立有效的 Microsoft Rewards 会话。请在浏览器打开
 <https://rewards.bing.com/earn>，必要时先登录，确认能看到积分/任务后，再复制
-**该页请求**的 `Cookie` 请求头。
+**该页 `earn` 文档请求**的完整 `Cookie` 请求头。
 
 ### 签到一直显示「未生效」
 
