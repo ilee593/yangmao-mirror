@@ -6,6 +6,7 @@
         "APP/ARCFOX 极狐.py": "f447cc935c8360e59e856dcede2219ad872dad2ae62a0daa8e103492074b4cd2",
         "APP/ZEEHO_极核.py": "58a6bae6e754c4d74cc96a81bab5d1177c0cf4618c71087b9b2ff81317bbf083",
         "APP/vivo积分任务.py": "52bc077005995cc3eae05ca420af17323a556db7d8c0179099bf0aeb0fd16297",
+        "APP/七猫免费小说.py": "323ff5d5f2d02f60a8fe04ea2f4231079a7ae06f066a3ea8f413831466dc8814",
         "APP/中国移动.py": "625dbc54436eceaa687045a5b146ad91fad5745d1b7a2d24f8ea7c4b45cfde17",
         "APP/奔腾YOMI.py": "aa997de95dfe8e16c3514424f1bda00f382524d974a2a16d1dc67788707e1487",
         "APP/安心记加班.py": "e4834ce1c0bb32065380752d89e074edbec4525f1ac28f39e13a1bd86bfd97ff",
@@ -27,8 +28,8 @@
         "Web/臻讯云纯算版.js": "52b3d50d4451caf977ca045b7e38fa11c4ba7fda5507c63ca49bf7872cf490aa",
         "Web/雨云点选v1版.js": "02ba10a161d53bae56de7e1fae87581fc7d180dffe3c461efb8f61f0a82d0450"
       },
-      "upstream_at": "2026-11-30 09:12",
-      "upstream_sha": "be79b01"
+      "upstream_at": "2026-12-28 16:00",
+      "upstream_sha": "372f385"
     },
     "WillpowerJin/ql-scripts": {
       "branch": "main",
@@ -561,6 +562,6 @@
       "upstream_sha": "d37d0f1"
     }
   },
-  "synced_at": "2026-12-28T13:05:14+08:00",
+  "synced_at": "2026-12-28T16:08:52+08:00",
   "version": 1
 }
