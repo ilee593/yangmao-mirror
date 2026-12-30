@@ -199,7 +199,7 @@
         "idp-script/lt.py": "12a9c41dcc21d857f4319165555ded2997e0b4749bb9d7ecb160409b8dac79f4",
         "idp-script/microsoft_rewards.js": "1f2906b7811fd94d03e6c7a8eaac6b5f07f03a9de2c74c7fe6954aeb89f2b360",
         "idp-script/netease_full.js": "ab6e9016ee4f38353e51e734cb12cc6147997d4e9c82d5ccc6933a2f08b4e00c",
-        "wx-script/WorkBuddy_yyb.py": "65827487325b2e7520c9659e5031523864f4460115f354274be07ea4d56d8407",
+        "wx-script/WorkBuddy_yyb.py": "2b09dba597e0d86e79c29b8aebb01ce11c91d00158b5735d995f88e1ed898056",
         "wx-script/YSJF.js": "50264bec7961c89e79088d22b7235b5accbe2f53c8d473e7bea34cda6fc91256",
         "wx-script/agyh.js": "9d1e393540e7e941c72da42ff532c4bf281e769c89a0623702b323f5093b2b1a",
         "wx-script/bjy.py": "6b180a46ff15d507a0c6c542e0d43267f373d06f89ad41b73d4279a9e014351e",
@@ -238,8 +238,8 @@
         "wx-script/zippo.js": "17aa870267075dcda8a0066b8acb35e2264b81aeafd038168a61f29df6aae634",
         "wx-script/ztkd.py": "f88665f1b285e3c4b1ed94fa4308eaf70cabeb6b56989c2215ff64d6779a19cf"
       },
-      "upstream_at": "2026-12-30 15:58",
-      "upstream_sha": "3f53c74"
+      "upstream_at": "2026-12-30 23:44",
+      "upstream_sha": "b5971f8"
     },
     "wsng911/CMCC-sign": {
       "branch": "main",
@@ -564,6 +564,6 @@
       "upstream_sha": "d37d0f1"
     }
   },
-  "synced_at": "2026-12-30T20:09:31+08:00",
+  "synced_at": "2026-12-30T23:49:46+08:00",
   "version": 1
 }
