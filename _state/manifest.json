@@ -189,11 +189,10 @@
     "lcmovie/YYB-GO-Script-i": {
       "branch": "main",
       "files": {
-        "README.md": "41de1a2ec5434db3bf012f66065c9ee313eda12024c1a42c2452586bf3aee2b2",
+        "README.md": "050a0d7d705ce24fd3ae1b508cf2c2c6752ef06f83cd9efc470040f7af77d679",
         "idp-script/Rainyun.py": "e1ab070dc35653c09a1d8160c1b701d66e365d92b07bcce17a20a9e5b903af4e",
         "idp-script/dxai.py": "d0ad95395ba47b9f040ea4d933ddb7102cd72e5b362bf9613d6b2a115379e41d",
         "idp-script/dxgy12.py": "7b5cf38a7cf26c740818fd1c1cce8d1222e22c03dd08405a686f2cd28a2e7a27",
-        "idp-script/dxhyll12.py": "20fe22f34fa11388a8822a76902430d9afa38d213401cdef3c4f3c0cb04b519e",
         "idp-script/fulibasign.js": "49332a2b73ad34c595c060f98c8c02a764a0274b281315ebb6e493707badad7b",
         "idp-script/lt.py": "12a9c41dcc21d857f4319165555ded2997e0b4749bb9d7ecb160409b8dac79f4",
         "idp-script/microsoft_rewards.js": "1f2906b7811fd94d03e6c7a8eaac6b5f07f03a9de2c74c7fe6954aeb89f2b360",
@@ -237,8 +236,8 @@
         "wx-script/zippo.js": "17aa870267075dcda8a0066b8acb35e2264b81aeafd038168a61f29df6aae634",
         "wx-script/ztkd.py": "f88665f1b285e3c4b1ed94fa4308eaf70cabeb6b56989c2215ff64d6779a19cf"
       },
-      "upstream_at": "2026-12-31 01:06",
-      "upstream_sha": "18a250a"
+      "upstream_at": "2027-01-01 09:02",
+      "upstream_sha": "edb6b7a"
     },
     "wsng911/CMCC-sign": {
       "branch": "main",
@@ -563,6 +562,6 @@
       "upstream_sha": "d37d0f1"
     }
   },
-  "synced_at": "2027-01-01T08:07:18+08:00",
+  "synced_at": "2027-01-01T09:14:12+08:00",
   "version": 1
 }
