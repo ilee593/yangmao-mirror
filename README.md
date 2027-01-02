@@ -8,8 +8,8 @@
 - 上游删除的文件 → `_deleted/<日期>/<owner>__<repo>/`（保留原内容，不丢）
 - 含密钥特征的文件照原样镜像，仅在 [SKIPPED.md](SKIPPED.md) 里列一份提示
 
-**镜像同步**：2027-01-02 08:08:37（UTC+8）  
-**本次变化**：新增 0 / 更新 0 / 删除 0
+**镜像同步**：2027-01-02 12:07:18（UTC+8）  
+**本次变化**：新增 0 / 更新 1 / 删除 1
 
 | 仓库 | 分支 | 文件数 | 上游最后更新 | 本次变化 | 状态 |
 |---|---|---:|---|---|---|
@@ -19,11 +19,11 @@
 | [yang7758258/ohhh_QL-Script](https://github.com/yang7758258/ohhh_QL-Script) | `main` | 102 | 2026-12-22 20:40 | +0 ~0 -0 | ✅ 正常 |
 | [3238614968/QLPublic](https://github.com/3238614968/QLPublic) | `main` | 24 | 2026-12-28 16:00 | +0 ~0 -0 | ✅ 正常 |
 | [WillpowerJin/ql-scripts](https://github.com/WillpowerJin/ql-scripts) | `main` | 116 | 2026-12-27 10:33 | +0 ~0 -0 | ✅ 正常 |
-| [lcmovie/YYB-GO-Script-i](https://github.com/lcmovie/YYB-GO-Script-i) | `main` | 46 | 2027-01-01 09:02 | +0 ~0 -0 | ✅ 正常 |
+| [lcmovie/YYB-GO-Script-i](https://github.com/lcmovie/YYB-GO-Script-i) | `main` | 45 | 2027-01-02 09:13 | +0 ~1 -1 | ✅ 正常 |
 
 ## 最近的删除
 
-本次没有删除。
+`_deleted/2027-01-02/` 下共 1 个文件，明细见 `_deleted/2027-01-02/INDEX.md`。
 
 ## 说明
 
