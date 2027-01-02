@@ -3,9 +3,16 @@
 # name: 同程旅行里程签到福利日常
 # cron: 18 8 * * *
 """
-每日签到、赚里程、出行挑战、打卡瓜分，按账号推送当日汇总。
+每日签到、赚里程、出行挑战、新年碰好运·麻将，按账号推送当日汇总。
 按 YYB_SERVER 顺序运行，后续账号助力首个运行账号。
-打卡瓜分默认每期自动扣 100 里程，次日 14:00 前签到，漏签不退。
+
+活动状态（2027-01-02 按小程序 971 版核查）
+  ✅ 每日签到 / 做任务赚里程 / 邀请助力 / 里程气泡 / 出行挑战
+  ✅ 新增：新年碰好运·麻将碰一碰（platformflowpool/mahjong，strategyId=newYear）
+     任务方案 task-2026-cgrvyfrr 自动领奖得摸牌次数，再自动摸牌 3 轮领里程
+  ❌ 打卡瓜分：规则截至 2026-12-31，2027-01-02 起服务端报名被拒（提示里程不足，实际余额正常），默认关闭；
+     如活动恢复可设 TC_SHARE_MILEAGE=1 重新启用
+  ⛔ 明确不接入：旅行锦标赛、福利中心 H5 抽奖 / 砍价 / 黑鲸 / 下单省钱 / 里程转盘
 
 青龙配置
   YYB_SERVER  必填，YYB-Go 地址@账号标识，每行一个账号
@@ -13,10 +20,12 @@
 
 可选开关（设为 1 生效）
   TC_DRY_RUN            只读运行
-  TC_SKIP_TASKS         跳过赚里程任务
+  TC_SKIP_TASKS         跳过赚里程任务（含麻将活动任务，全部任务纳入）
+  TC_SKIP_MAHJONG       跳过新年碰好运·麻将摸牌
   TC_SKIP_INVITE        跳过助力
   TC_SKIP_CHALLENGE     跳过出行挑战
-  TC_SKIP_SHARE_MILEAGE 关闭打卡瓜分（旧版 TC_SHARE_MILEAGE=0 同效）
+  TC_SHARE_MILEAGE=1    重新启用打卡瓜分（默认关闭）
+  TC_SKIP_SHARE_MILEAGE 关闭打卡瓜分
 
 作者：lcmovie https://github.com/lcmovie
 """
@@ -45,6 +54,8 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like
 
 TASK_SCHEME_MAIN = "task-2025-nflygijg"
 TASK_SCHEME_PULLDOWN = "task-2026-gtfdfdit"
+MAHJONG_STRATEGY = "newYear"
+MAHJONG_TASK_SCHEME_DEFAULT = "task-2026-cgrvyfrr"
 TASK_SCHEMES = (TASK_SCHEME_MAIN, TASK_SCHEME_PULLDOWN)
 
 # 红线：需要付费/下单/点评/实名等产生交易的任务不做，且不在日志中展示
@@ -55,10 +66,11 @@ BLOCK_RE = re.compile(
 # 规则摘要（用于日志首屏）
 RULE_SIGN_SUMMARY = "连签第 7 天起，每天最高 20 里程，跨平台不重复发放。"
 RULE_MILEAGE_SUMMARY = "200 里程可抵 1 元，有效期 1 年。"
-RULE_TASK_SUMMARY = "浏览可得 2～5 里程，任务奖励请当天领取。"
-RULE_SHARE_MILEAGE = "报名扣 100 里程，次日 14:00 前签到，15:00 瓜分，漏签不退。"
+RULE_TASK_SUMMARY = "全部任务纳入：浏览/小游戏自动完成，短剧仅领取任务并提示真实观看，奖励当天领取。"
+RULE_SHARE_MILEAGE = "已下线（活动截至 2026-12-31；2027-01-02 起报名被服务端拒绝，默认不参与）"
 RULE_INVITE = "后续账号助力首个运行账号，每天仅 1 次收益，奖励等于当天签到里程。"
 RULE_CHALLENGE = "自动完成浏览任务，领取里程或立减券。"
+RULE_MAHJONG = "新年碰好运·麻将：全部任务纳入（含短剧提示），任务领摸牌次数后自动摸牌 3 轮（奖励已发放至账户）。"
 
 CAT_MAP = {0: "浏览", 3: "小游戏", 4: "出行挑战", 5: "任务", 6: "订阅", 7: "短剧",
            10: "观看", 11: "加好友", 12: "观看", 13: "观看"}
@@ -798,6 +810,77 @@ def run_trip_challenge(s: TCSession, dry: bool) -> Dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- #
+# 新年碰好运 · 麻将碰一碰（platformflowpool/mahjong）
+# --------------------------------------------------------------------------- #
+def run_mahjong(s: TCSession, dry: bool) -> Dict[str, Any]:
+    out: Dict[str, Any] = {"available": False, "drawn": 0, "earned_mileage": 0,
+                           "rewards": [], "remain": 0, "error": "", "task_scheme": ""}
+    r = s.flow("mahjong/activity", {"strategyId": MAHJONG_STRATEGY})
+    if r.get("code") != 0 or not isinstance(r.get("data"), dict):
+        out["error"] = clean(r.get("msg") or r.get("__err__") or "活动不可用", 40)
+        return out
+    act = r.get("data") or {}
+    out["available"] = True
+    out["task_scheme"] = act.get("taskSchGuid") or ""
+    remain = int(act.get("remainCount") or 0)
+    out["remain"] = remain
+    if dry:
+        return out
+    played = 0
+    while remain > 0 and played < 8:
+        rs = s.flow("mahjong/start", {"strategyId": MAHJONG_STRATEGY})
+        if rs.get("code") == 160005:
+            out["error"] = "次数用尽"
+            break
+        if rs.get("code") != 0:
+            out["error"] = clean(rs.get("msg") or rs.get("__err__") or "开局失败", 40)
+            break
+        gd = rs.get("data") or {}
+        game_id = gd.get("gameId") or ""
+        round_no = int(gd.get("round") or 1)
+        remain = int(gd.get("remainCount") if gd.get("remainCount") is not None else max(0, remain - 1))
+        if not game_id:
+            out["error"] = "未返回gameId"
+            break
+        rewards: List[Dict[str, Any]] = []
+        finished = False
+        for rd in range(max(1, round_no), 4):
+            rp = s.flow("mahjong/pick", {"gameId": game_id, "round": rd, "cardIndex": 0})
+            if rp.get("code") != 0:
+                out["error"] = clean(rp.get("msg") or rp.get("__err__") or "摸牌失败", 40)
+                break
+            pd = rp.get("data") or {}
+            time.sleep(0.25)
+            if int(pd.get("finished") or 0) == 1:
+                finished = True
+                rewards = pd.get("rewards") or []
+                break
+        if not finished:
+            if out["error"]:
+                break
+            continue
+        played += 1
+        out["drawn"] += 1
+        for rw in rewards:
+            title = clean(rw.get("prizeTitle") or "", 24)
+            amt = 0
+            try:
+                amt = int(round(float(rw.get("reduceCost") or 0)))
+            except Exception:
+                amt = 0
+            if "里程" not in title:
+                amt = 0
+            elif not amt:
+                m = re.search(r"(\d+)", title)
+                amt = int(m.group(1)) if m else 0
+            out["earned_mileage"] += max(0, amt)
+            out["rewards"].append(title or "奖励")
+        time.sleep(0.25)
+    out["remain"] = remain
+    return out
+
+
+# --------------------------------------------------------------------------- #
 # 单账号流程
 # --------------------------------------------------------------------------- #
 def run_account(host: str, ref: str, label: str, inviter_share: Optional[str],
@@ -809,7 +892,7 @@ def run_account(host: str, ref: str, label: str, inviter_share: Optional[str],
         "pulldown_earned": 0,
         "invite": "-", "inviter_status": None, "share_guid": "",
         "bubbles": [], "challenge": {}, "errors": [], "share_mileage": {},
-        "equity_travel": [],
+        "mahjong": {}, "equity_travel": [],
     }
     s = TCSession(host, ref)
     s.login()
@@ -857,11 +940,14 @@ def run_account(host: str, ref: str, label: str, inviter_share: Optional[str],
     res["sign_gain"] = sign_gain
     res["streak"] = info.get("periodContinuedSignDays") or 0
 
-    # ---------- 2) 打卡瓜分 ----------
-    try:
-        res["share_mileage"] = run_share_mileage(s, dry, opts, bool(info.get("todaySigned")))
-    except Exception as e:
-        res["errors"].append("share_mileage:%s" % clean(e, 70))
+    # ---------- 2) 打卡瓜分（已下线，默认关闭；TC_SHARE_MILEAGE=1 才启用） ----------
+    if opts.get("allow_share_mileage"):
+        try:
+            res["share_mileage"] = run_share_mileage(s, dry, opts, bool(info.get("todaySigned")))
+        except Exception as e:
+            res["errors"].append("share_mileage:%s" % clean(e, 70))
+    else:
+        res["share_mileage"] = {"disabled": True}
 
     # ---------- 3) 邀请裂变 ----------
     if opts.get("skip_invite"):
@@ -904,10 +990,20 @@ def run_account(host: str, ref: str, label: str, inviter_share: Optional[str],
         else:
             res["invite"] = "无可用的首个运行账号邀请令牌，跳过"
 
-    # ---------- 4) 做任务赚里程 ----------
+    # ---------- 4) 做任务赚里程（含新活动“麻将碰一碰”任务方案） ----------
+    mj_scheme = ""
+    try:
+        mj_cfg = s.flow("mahjong/activity", {"strategyId": MAHJONG_STRATEGY})
+        if mj_cfg.get("code") == 0:
+            mj_scheme = ((mj_cfg.get("data") or {}).get("taskSchGuid") or "").strip()
+    except Exception:
+        mj_scheme = ""
+    schemes = list(TASK_SCHEMES)
+    if mj_scheme and mj_scheme not in schemes:
+        schemes.append(mj_scheme)
     if not opts.get("skip_tasks"):
         cache: Dict[str, str] = {}
-        for scheme in TASK_SCHEMES:
+        for scheme in schemes:
             try:
                 tr = run_task_scheme(s, scheme, cache, dry)
                 res["task_modules"].append((scheme, tr))
@@ -918,6 +1014,13 @@ def run_account(host: str, ref: str, label: str, inviter_share: Optional[str],
                     res["pulldown_earned"] += int(tr.get("earned") or 0)
             except Exception as e:
                 res["errors"].append("task:%s" % clean(e, 60))
+
+    # ---------- 4.5) 新年碰好运·麻将碰一碰（任务领摸牌次数后自动摸牌） ----------
+    if not opts.get("skip_mahjong"):
+        try:
+            res["mahjong"] = run_mahjong(s, dry)
+        except Exception as e:
+            res["errors"].append("mahjong:%s" % clean(e, 60))
 
     # ---------- 5) 里程气泡 ----------
     try:
@@ -995,7 +1098,9 @@ def print_module_block(res: Dict[str, Any]) -> None:
     # 打卡瓜分
     sm = res.get("share_mileage") or {}
     sm_children: List[str] = []
-    if sm:
+    if sm.get("disabled"):
+        mods.append(("打卡瓜分", "— 已下线（默认关闭：活动截至 2026-12-31，服务端已拒绝报名；TC_SHARE_MILEAGE=1 可重新启用）", []))
+    elif sm:
         if sm.get("enrolled"):
             head = "✅ 已报名（-%s 里程，待次日 00:00-14:00 打卡）" % sm.get("pay_today", 0)
         elif sm.get("error"):
@@ -1048,6 +1153,24 @@ def print_module_block(res: Dict[str, Any]) -> None:
     else:
         mods.append(("做任务赚里程", "— 已跳过", []))
 
+    # 新年碰好运·麻将
+    mj = res.get("mahjong") or {}
+    if mj:
+        mj_kids = []
+        for rw in (mj.get("rewards") or [])[:10]:
+            mj_kids.append("✅ %s（已发放）" % clean(str(rw), 30))
+        if mj.get("available"):
+            if mj.get("drawn"):
+                head = "✅ 摸牌 %d 次，+%d 里程（剩余次数 %s）" % (
+                    mj.get("drawn", 0), mj.get("earned_mileage", 0), mj.get("remain", 0))
+            elif mj.get("error"):
+                head = "⏸ 未摸牌（%s）" % mj.get("error")
+            else:
+                head = "⏸ 今日无可摸牌次数（剩余 %s）" % mj.get("remain", 0)
+        else:
+            head = "— 不可用（%s）" % (mj.get("error") or "活动未开启")
+        mods.append(("新年碰好运·麻将", head, mj_kids))
+
     inv = res.get("invite") or "-"
     inv_icon = "✅" if ("成功" in inv or "就绪" in inv or "待领" in inv) else "ℹ️"
     mods.append(("邀请助力", "%s %s" % (inv_icon, inv), []))
@@ -1098,21 +1221,31 @@ def build_summary(results: List[Dict[str, Any]], inviter_label: str) -> str:
         sc, ec = int(r.get("start_coin") or 0), int(r.get("end_coin") or 0)
         lines.append("%d️⃣ 账号 %s｜里程 %d → %d（%+d）" % (i, r.get("label"), sc, ec, ec - sc))
         sm = r.get("share_mileage") or {}
-        sm_parts = []
-        if sm.get("enrolled"):
-            sm_parts.append("已报名(-%s)" % sm.get("pay_today", 0))
-        elif sm.get("error"):
-            sm_parts.append("报名失败(%s)" % sm.get("error"))
+        if sm.get("disabled"):
+            sm_txt = "已下线"
         else:
-            sm_parts.append("未报名")
-        chk = str(sm.get("checkin") or "-")
-        if chk and chk != "-":
-            sm_parts.append(chk)
-        if sm.get("rows"):
-            sm_parts.append("累计%d期/投入%d/收益%d/净%+d" % (
-                len(sm["rows"]), sm.get("total_pay", 0), sm.get("total_get", 0),
-                int(sm.get("total_get", 0)) - int(sm.get("total_pay", 0))))
-        lines.append("   签到 %s｜打卡瓜分 %s" % (r.get("sign", "-"), "，".join(sm_parts)))
+            sm_parts = []
+            if sm.get("enrolled"):
+                sm_parts.append("已报名(-%s)" % sm.get("pay_today", 0))
+            elif sm.get("error"):
+                sm_parts.append("报名失败(%s)" % sm.get("error"))
+            else:
+                sm_parts.append("未报名")
+            chk = str(sm.get("checkin") or "-")
+            if chk and chk != "-":
+                sm_parts.append(chk)
+            if sm.get("rows"):
+                sm_parts.append("累计%d期/投入%d/收益%d/净%+d" % (
+                    len(sm["rows"]), sm.get("total_pay", 0), sm.get("total_get", 0),
+                    int(sm.get("total_get", 0)) - int(sm.get("total_pay", 0))))
+            sm_txt = "，".join(sm_parts)
+        mj = r.get("mahjong") or {}
+        mj_txt = ""
+        if mj.get("drawn"):
+            mj_txt = "｜麻将摸牌%d次(+%d里程)" % (mj.get("drawn", 0), mj.get("earned_mileage", 0))
+        elif mj.get("available") and mj.get("error"):
+            mj_txt = "｜麻将:%s" % mj.get("error")
+        lines.append("   签到 %s｜打卡瓜分 %s%s" % (r.get("sign", "-"), sm_txt, mj_txt))
         task_txt = "完成 %d/%d 项(+%d)" % (r.get("task_done", 0), r.get("task_visible", 0), r.get("task_earned", 0))
         if r.get("pulldown_earned"):
             task_txt += "，含下拉+%d" % r.get("pulldown_earned")
@@ -1170,7 +1303,8 @@ def print_rules() -> None:
     log("📖 活动规则摘要")
     for k, v in (("签到", RULE_SIGN_SUMMARY), ("里程", RULE_MILEAGE_SUMMARY),
                  ("做任务赚里程", RULE_TASK_SUMMARY), ("打卡瓜分", RULE_SHARE_MILEAGE),
-                 ("邀请助力", RULE_INVITE), ("出行挑战", RULE_CHALLENGE)):
+                 ("邀请助力", RULE_INVITE), ("出行挑战", RULE_CHALLENGE),
+                 ("麻将碰碰胡", RULE_MAHJONG)):
         log("   【%s】%s" % (k, v))
     log("")
 
@@ -1195,13 +1329,13 @@ def main() -> int:
         return 1
 
     dry = (os.getenv("TC_DRY_RUN", "") or "").strip() == "1"
-    allow_sm = True
+    # 打卡瓜分已下线，默认关闭；仅显式 TC_SHARE_MILEAGE=1 时重新启用
+    allow_sm = (os.getenv("TC_SHARE_MILEAGE", "") or "").strip() == "1"
     if (os.getenv("TC_SKIP_SHARE_MILEAGE", "") or "").strip() == "1":
-        allow_sm = False
-    if (os.getenv("TC_SHARE_MILEAGE", "") or "").strip() == "0":
         allow_sm = False
     opts = {
         "skip_tasks": (os.getenv("TC_SKIP_TASKS", "") or "").strip() == "1",
+        "skip_mahjong": (os.getenv("TC_SKIP_MAHJONG", "") or "").strip() == "1",
         "skip_invite": (os.getenv("TC_SKIP_INVITE", "") or "").strip() == "1",
         "skip_challenge": (os.getenv("TC_SKIP_CHALLENGE", "") or "").strip() == "1",
         "allow_share_mileage": allow_sm,
@@ -1214,8 +1348,9 @@ def main() -> int:
         log("🔗 已关闭邀请助力")
     else:
         log("🔗 本轮首个运行账号为邀请人：%s；其余账号自动使用该账号邀请（单账号单日助力收益封顶=当日签到里程）" % inviter_label)
-    log("🚫 红线：下单/点评/支付/付费类任务不执行且不显示；打卡瓜分每期自动支付 100 里程报名%s" % (
-        "（已按开关关闭）" if not allow_sm else ""))
+    log("🚫 红线：下单/点评/支付/付费类任务不执行且不显示；打卡瓜分已下线%s；新增新年碰好运·麻将自动摸牌%s" % (
+        "（默认关闭，TC_SHARE_MILEAGE=1 可重新启用）" if not allow_sm else "（已按 TC_SHARE_MILEAGE=1 重新启用）",
+        "（已按开关跳过）" if opts.get("skip_mahjong") else ""))
     log("")
     print_rules()
 

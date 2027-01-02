@@ -189,9 +189,10 @@
     "lcmovie/YYB-GO-Script-i": {
       "branch": "main",
       "files": {
-        "README.md": "050a0d7d705ce24fd3ae1b508cf2c2c6752ef06f83cd9efc470040f7af77d679",
+        "README.md": "58903e1d801854b6488459a569d3238ed31b561bd0bbd17d728cbe2025161dcd",
         "idp-script/Rainyun.py": "e1ab070dc35653c09a1d8160c1b701d66e365d92b07bcce17a20a9e5b903af4e",
         "idp-script/dxai.py": "d0ad95395ba47b9f040ea4d933ddb7102cd72e5b362bf9613d6b2a115379e41d",
+        "idp-script/dxxbk.py": "1e9834b3f944bf345cdaf46426ed6cb230fbe9c9af90a05e56e3a7dfca1a1e1e",
         "idp-script/fulibasign.js": "49332a2b73ad34c595c060f98c8c02a764a0274b281315ebb6e493707badad7b",
         "idp-script/lt.py": "12a9c41dcc21d857f4319165555ded2997e0b4749bb9d7ecb160409b8dac79f4",
         "idp-script/microsoft_rewards.js": "1f2906b7811fd94d03e6c7a8eaac6b5f07f03a9de2c74c7fe6954aeb89f2b360",
@@ -221,7 +222,7 @@
         "wx-script/qqmusic.py": "bd5a34d00f5944c6c399ee1be1c91f40d7770f62cde361c1746631bcc86c15d6",
         "wx-script/sfsy.py": "649606ff362f481394c8603ce97f455576578ca10bd85bd368234869859b3bde",
         "wx-script/szcyh.py": "5057054399115c890481c5f328199224862108fa1593876d5d718a376b0d0161",
-        "wx-script/tclx.py": "77b402264352b89d6ef2a682e27c9e90fa463896a2c03b111a3b562176624552",
+        "wx-script/tclx.py": "c44cba85356a916ec098ca8124a2528333370cc8a65ce9d5508b155857746087",
         "wx-script/tpylyb.py": "a7cec6d3fe28f26811ee8b420bf329f40acfcd7cbcc7a0f4329ce9b7da0dc458",
         "wx-script/ttx.py": "bb4bfdbd05b18b35f42d9a3e53e040245c73b25377ef009134f1c57cba5af69b",
         "wx-script/txbbs.py": "ca934165b084473b71ef86bc93a46f64febd0eb85007c1f6cd156b028700e160",
@@ -235,8 +236,8 @@
         "wx-script/zippo.js": "17aa870267075dcda8a0066b8acb35e2264b81aeafd038168a61f29df6aae634",
         "wx-script/ztkd.py": "f88665f1b285e3c4b1ed94fa4308eaf70cabeb6b56989c2215ff64d6779a19cf"
       },
-      "upstream_at": "2027-01-02 22:00",
-      "upstream_sha": "556e1ee"
+      "upstream_at": "2027-01-02 23:46",
+      "upstream_sha": "f2b20b6"
     },
     "wsng911/CMCC-sign": {
       "branch": "main",
@@ -561,6 +562,6 @@
       "upstream_sha": "d37d0f1"
     }
   },
-  "synced_at": "2027-01-02T23:08:53+08:00",
+  "synced_at": "2027-01-03T00:08:49+08:00",
   "version": 1
 }
